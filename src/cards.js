@@ -306,7 +306,7 @@ export class StockCard extends HTMLElement {
         return [label, v.replace(/\s/g, ""), trend(q.change ?? q.pct)];
       });
     const dir = dayTrend === "down" ? "down" : "up";
-    const scene = stSceneSvg(this._uid, { state: status, dir, tape, closedText: this._t("market_closed") });
+    const scene = stSceneSvg(this._uid, { dir, tape });
     const night = stIsNight(this._hass, c) ? " night" : "";
     const strip = status === "up" ? "g-tickup" : status === "down" ? "g-tickdown" : "g-tick";
     return `

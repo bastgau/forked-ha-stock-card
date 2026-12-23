@@ -95,7 +95,6 @@ export const BANNER_STYLE = `
   .st-tapebg { fill: #1f2329; } .night .st-tapebg { fill: #05070b; }
   .st-tape { font: 6.4px monospace; fill: #e6e9ee; animation: st-tape var(--st-dur, 12s) linear infinite; }
   .st-tu { fill: #43c463; } .st-td { fill: #ff6b6b; } .st-tf { fill: #aab2bd; }
-  .st-pill rect { fill: #9aa3ae; } .st-pill text { font: 700 6px sans-serif; fill: #fff; }
   .st-closed .st-tape, .st-closed .st-trend { animation: none; }
   @keyframes st-tape { to { transform: translateX(var(--st-len, -240px)); } }
   @keyframes st-trend { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }

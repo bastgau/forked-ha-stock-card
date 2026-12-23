@@ -340,7 +340,8 @@ test("illustrated header: status colours the icon and the strip, night follows t
   const closed = make(StockCard, closedStates, { entities: ["sensor.yahoofinance_aapl"] })._render();
   assert.match(closed, /class="logo closed"/);
   assert.match(closed, /g-tick"/);
-  assert.match(closed, /MARKET CLOSED/);
+  assert.doesNotMatch(closed, /MARKET CLOSED/, "no market status in the picture");
+  assert.match(closed, /<span class="chip-label">Market closed</);
   const night = make(StockCard, { ...states, "sun.sun": { state: "below_horizon", attributes: {} } }, { entities: ["sensor.yahoofinance_aapl"] });
   // A light theme keeps the day picture after sunset; the dark theme shows the night one.
   assert.doesNotMatch(night._render(), / night"/);

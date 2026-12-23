@@ -84,10 +84,10 @@ export const stIsNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The banner picture. `state` is up | down | flat | closed (the closed market keeps the direction of its last
-// session in `dir`), `tape` the ticker items [label, change, trend], `closedText` the pill of a closed market.
+// The banner picture. `dir` is up | down (a closed market keeps the direction of its last session), `tape` the
+// ticker items [label, change, trend].
 // `uid` keeps each card's clip path apart on a page with several cards.
-export function stSceneSvg(uid, { state, dir, tape, closedText }) {
+export function stSceneSvg(uid, { dir, tape }) {
   const up = dir !== "down";
   const candles = ST_CANDLES.map(([x, o, c, h, l]) => (up ? [x, o, c, h, l] : [x, 72 - o, 72 - c, 72 - l, 72 - h]));
   const bars = candles
@@ -114,11 +114,6 @@ export function stSceneSvg(uid, { state, dir, tape, closedText }) {
         .join(""),
     )
     .join("");
-  const pillW = Math.round(closedText.length * 3.5 + 12);
-  const pill =
-    state === "closed"
-      ? `<g class="st-pill"><rect x="88" y="3" width="${pillW}" height="11" rx="5.5"/><text x="${88 + pillW / 2}" y="10.6" text-anchor="middle">${esc(closedText.toUpperCase())}</text></g>`
-      : "";
   return `<svg class="st-scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
     <defs><clipPath id="st-tape-${uid}"><rect x="80" y="64" width="120" height="16"/></clipPath></defs>
     <g class="st-grid">${[14, 28, 42, 56].map((y) => `<line x1="86" y1="${y}" x2="200" y2="${y}"/>`).join("")}</g>
@@ -126,6 +121,5 @@ export function stSceneSvg(uid, { state, dir, tape, closedText }) {
     <path class="st-trend" d="${trendD}"/>
     <rect class="st-tapebg" x="80" y="64" width="120" height="16"/>
     <g clip-path="url(#st-tape-${uid})"><g class="st-tape" style="--st-len:-${len}px;--st-dur:${(len / ST_TAPE_SPEED).toFixed(1)}s">${run}</g></g>
-    ${pill}
   </svg>`;
 }
