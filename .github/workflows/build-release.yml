@@ -27,8 +27,11 @@ jobs:
 
       - name: Check the version name
         env:
-          VERSION: ${{ inputs.version }}
+          INPUT: ${{ inputs.version }}
         run: |
+          # Spaces around the name (a paste) are ignored.
+          VERSION="$(echo "$INPUT" | xargs)"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           if ! [[ "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
             echo "::error::Invalid version name: use letters, digits, dots, dashes and underscores"
             exit 1
@@ -49,8 +52,6 @@ jobs:
 
       # The card shows its version: take it from the name given when it is a plain x.y.z (with or without "v").
       - name: Stamp the version
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
           if [[ "${VERSION#v}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             npm pkg set version="${VERSION#v}"
@@ -62,8 +63,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: ${{ inputs.version }}
-          name: ${{ inputs.version }}
+          tag_name: ${{ env.VERSION }}
+          name: ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           files: dist/*.js
           generate_release_notes: false
