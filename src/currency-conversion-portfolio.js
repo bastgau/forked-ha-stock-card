@@ -73,7 +73,8 @@ export const rateEntities = (hass, config) => {
 // Portfolio totals: value, change of the day, gain against the purchase prices. One per currency, or, with a
 // `currency` set, one in that currency for every quote whose currency has a rate (converted at the current rate:
 // the move of the rate itself is not in the day change nor in the gain), and one per currency left without a rate
-// (`noRate`). Only quotes with a quantity count; the day change only adds the ones that know it.
+// (`noRate`). Only quotes with a quantity count; the day change only adds the ones that know it,
+// and a market not opened yet today (`stale`) counts for no move.
 export const totals = (quotes, { hass, config } = {}) => {
   const to = targetCurrency(config);
   const by = new Map();
@@ -94,7 +95,7 @@ export const totals = (quotes, { hass, config } = {}) => {
     const tot = by.get(unit) ?? { unit, value: 0, change: 0, hasChange: false, cost: 0, costValue: 0, hasCost: false, rates: new Map() };
     tot.value += f * q.value;
     if (q.change !== null && !q.periodic) {
-      tot.change += f * q.qty * q.change;
+      if (!q.stale) tot.change += f * q.qty * q.change;
       tot.hasChange = true;
     }
     if (q.cost !== null) {
@@ -137,7 +138,7 @@ export const sortQuotes = (quotes, by, locale = "en", label = (q) => q.symbol ||
   const list = [...quotes];
   const asc = /_asc$/.test(by);
   const key = {
-    change: (q) => q.pct,
+    change: (q) => (q.stale ? null : q.pct),
     gain: (q) => q.gain,
     value: (q) => q.value,
   }[String(by).replace(/_asc$/, "")];

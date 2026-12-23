@@ -101,6 +101,23 @@ export const marketSensorOf = (map, a) => {
 export const marketEntities = (config) =>
   config.market_states && typeof config.market_states === "object" ? Object.values(config.market_states).filter((id) => typeof id === "string") : [];
 
+// The day (YYYY-MM-DD) of a date in Home Assistant's time zone.
+export const dayOf = (hass, date = new Date()) => {
+  const opts = { year: "numeric", month: "2-digit", day: "2-digit" };
+  const zone = hass?.config?.time_zone;
+  return new Intl.DateTimeFormat("en-CA", zone ? { ...opts, timeZone: zone } : opts).format(date);
+};
+
+// Whether a `regular_market_time` is of an earlier day: the market has not opened today, so the change is the one of
+// its last session. A time without an offset ("2026-12-22 17:35:06") is in Home Assistant's time zone.
+export const isPastSession = (hass, time) => {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+)?(Z|[+-]\d{2}:?\d{2})?$/.exec(String(time ?? "").trim());
+  if (!m) return false;
+  const date = m[2] ? new Date(String(time).trim().replace(" ", "T")) : null;
+  if (date && Number.isNaN(date.getTime())) return false;
+  return (date ? dayOf(hass, date) : m[1]) < dayOf(hass);
+};
+
 // Everything a row shows, from a sensor and its configuration. `hist` (optional): its points over the period,
 // used for the change of a sensor that gives none (anything but Yahoo Finance).
 export const quoteOf = (hass, c, hist) => {
@@ -110,7 +127,7 @@ export const quoteOf = (hass, c, hist) => {
   const yahoo = isYahoo(hass, c.entity);
   const price = num(s.state) ?? num(a.regularMarketPrice);
   const unit = a.unit_of_measurement || a.currency || a.currencySymbol || "";
-  let change = num(a.regularMarketChange ?? a.change ?? a.regular_market_change);
+  let change = num(a.regularMarketChange ?? a.change);
   let pct = num(a.regularMarketChangePercent ?? a.change_percent ?? a.changePercent ?? a.regular_market_change_percent);
   const prev = num(a.regularMarketPreviousClose ?? a.previous_close);
   // Previous close known: the change follows the live price (the state may be newer than the change attributes).
@@ -149,6 +166,8 @@ export const quoteOf = (hass, c, hist) => {
     change,
     pct,
     periodic,
+    // The change is the one of an earlier session: shown in grey, left out of the day's figures.
+    stale: !yahoo && !periodic && isPastSession(hass, a.regular_market_time),
     market: MARKET_STATES[String(marketState || "").toUpperCase()] || null,
     marketEntity,
     available: price !== null,

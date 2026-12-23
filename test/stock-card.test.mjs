@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { load } from "./load.mjs";
 import { source } from "./source.mjs";
 
-const { StockCard, StockMiniCard, quoteOf, quoteConfigs, totals, sortQuotes, marketOf, fmtMoney, fmtPct, spark, downsample, isYahoo, sameSig, trend, rateOf } = load(
+const { StockCard, StockMiniCard, quoteOf, quoteConfigs, totals, sortQuotes, marketOf, fmtMoney, fmtPct, spark, downsample, isYahoo, sameSig, trend, rateOf, dayOf, isPastSession } = load(
   "stock-card.js",
-  ["StockCard", "StockMiniCard", "quoteOf", "quoteConfigs", "totals", "sortQuotes", "marketOf", "fmtMoney", "fmtPct", "spark", "downsample", "isYahoo", "sameSig", "trend", "rateOf"],
+  ["StockCard", "StockMiniCard", "quoteOf", "quoteConfigs", "totals", "sortQuotes", "marketOf", "fmtMoney", "fmtPct", "spark", "downsample", "isYahoo", "sameSig", "trend", "rateOf", "dayOf", "isPastSession"],
 );
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -528,4 +528,40 @@ test("sorting by gain and by change, in both directions; quotes without the figu
   const held = { entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 150 };
   assert.deepEqual(menu(held, {}), ["name:Name", "gain:Gain +", "gain_asc:Gain −", "change:Change +", "change_asc:Change −", "value:Position value"]);
   assert.deepEqual(menu("sensor.yahoofinance_aapl", {}), ["name:Name", "change:Change +", "change_asc:Change −"], "no position: no gain sort");
+});
+
+test("a market not opened yet today: its last change is grey and out of the day's figures", () => {
+  const day = (offset) => `${dayOf({}, new Date(Date.now() + offset * 864e5))} 09:30:00`;
+  const quote = (name, price, prev, time) => ({ state: String(price), attributes: { friendly_name: name, exchange: "X", previous_close: prev, regular_market_change: -999, regular_market_time: time, quantity: 10, initial_investment: 500, unit_of_measurement: "EUR" } });
+  const states = { "sensor.a_price": quote("Paris", 101, 100, day(0)), "sensor.b_price": quote("York", 80, 100, day(-1)), "sensor.c_price": quote("Tokyo", 99, 100, day(0)) };
+  const entities = Object.fromEntries(Object.keys(states).map((id) => [id, { labels: ["stocks"] }]));
+  const el = make(StockCard, states, { label: "stocks", sort_by: "change_asc" });
+  el._hass.entities = entities;
+  const quotes = el._quotes();
+  assert.deepEqual(plain(quotes.map((q) => [q.name, q.stale])), [["Tokyo", false], ["Paris", false], ["York", true]], "stale last in the change sort");
+  const [tot] = el._totals(quotes);
+  assert.ok(Math.abs(tot.change) < 1e-9, "+10 and -10, without the -200 of yesterday");
+  assert.equal(tot.value, 2800);
+  assert.match(el._row(quotes[2]), /<div class="chg idle">-€20\.00 \(-20\.00%\)</);
+  assert.match(el._row(quotes[1]), /<div class="chg up">/);
+  // every market still closed: no move, rather than yesterday's
+  const none = make(StockCard, { "sensor.b_price": states["sensor.b_price"] }, { label: "stocks" });
+  none._hass.entities = entities;
+  assert.equal(none._totals(none._quotes())[0].change, 0);
+  assert.match(none._render(), /<span class="chip flat" title="0\.00%"/);
+  // the position's own regular_market_change is not taken for a change per share
+  assert.equal(quoteOf(el._hass, { entity: "sensor.a_price" }).change, 1);
+});
+
+test("the day of a quote follows Home Assistant's time zone", () => {
+  const tokyo = { config: { time_zone: "Asia/Tokyo" } };
+  assert.equal(dayOf(tokyo, new Date("2026-12-22T16:00:00Z")), "2026-12-23");
+  assert.equal(isPastSession(tokyo, "2020-01-01 10:00:00"), true);
+  assert.equal(isPastSession(tokyo, new Date().toISOString()), false);
+  assert.equal(isPastSession(tokyo, undefined), false);
+  assert.equal(isPastSession(tokyo, "unknown"), false);
+});
+
+test("a configured entity that does not exist says so", () => {
+  assert.match(make(StockCard, base(), { entities: ["sensor.gone"] })._render(), /<div class="nm">Entity not found|<div class="nm">Unknown entity/);
 });

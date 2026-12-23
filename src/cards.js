@@ -2,7 +2,7 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, nf, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
-import { marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
+import { dayOf, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
@@ -97,8 +97,8 @@ export class StockCard extends HTMLElement {
   // What the render depends on: registries, language and the states of the quotes.
   _signature() {
     const h = this._hass;
-    // The dark mode picks the illustration's day or night picture.
-    const sig = [h.entities, h.language, h.locale?.language, h.themes?.darkMode];
+    // The dark mode picks the illustration's day or night picture; a new day ends the changes of the one before.
+    const sig = [h.entities, h.language, h.locale?.language, h.themes?.darkMode, dayOf(h)];
     for (const c of quoteConfigs(h, this._config)) sig.push(h.states[c.entity]);
     // The exchange state sensors of `market_states`.
     for (const id of marketEntities(this._config)) sig.push(h.states[id]);
@@ -267,8 +267,10 @@ export class StockCard extends HTMLElement {
     const n = quotes.length;
     const known = marketOf(quotes);
     const market = c.show_market_state !== false ? known : null;
-    // The day's move of the portfolio, else of the quotes on average.
-    const pcts = quotes.map((q) => q.pct).filter((v) => v !== null);
+    // The day's move of the portfolio, else of the quotes on average: those of today's session, no move without any.
+    const withPct = quotes.filter((q) => (q.pct ?? null) !== null);
+    const fresh = withPct.filter((q) => !q.stale).map((q) => q.pct);
+    const pcts = fresh.length || !withPct.length ? fresh : [0];
     const dayTrend = tots.length === 1 && tots[0].pct !== null ? trend(tots[0].pct) : pcts.length ? trend(pcts.reduce((a, b) => a + b, 0)) : "idle";
     // Status: the market closed, else the day's trend. It colours the icon, the strip and the scene.
     const status = known?.state === "closed" ? "closed" : dayTrend === "idle" ? "flat" : dayTrend;
@@ -303,7 +305,7 @@ export class StockCard extends HTMLElement {
       .map((q) => {
         const label = String(this._label(q)).slice(0, c.show_symbol === false ? 16 : 10);
         const v = q.pct !== null ? fmtPct(q.pct, loc) : fmtMoney(q.change, "", loc, { decimals: c.decimals, sign: true });
-        return [label, v.replace(/\s/g, ""), trend(q.change ?? q.pct)];
+        return [label, v.replace(/\s/g, ""), this._trend(q)];
       });
     const dir = dayTrend === "down" ? "down" : "up";
     const scene = stSceneSvg(this._uid, { dir, tape });
@@ -408,6 +410,11 @@ export class StockCard extends HTMLElement {
     return this._config.show_symbol === false ? q.name : q.symbol || q.name;
   }
 
+  // The colour of a quote's change: grey for the one of an earlier session.
+  _trend(q) {
+    return q.stale ? "idle" : trend(q.change ?? q.pct);
+  }
+
   _row(q) {
     const c = this._config;
     if (q.missing)
@@ -426,7 +433,7 @@ export class StockCard extends HTMLElement {
       subHtml.push(`<span class="gain ${trend(q.gain)}">${esc(text)}</span>`);
     }
     if (!q.available) subHtml.push(esc(this._t("unavailable")));
-    const cls = trend(q.change ?? q.pct);
+    const cls = this._trend(q);
     return `<div class="row clickable${q.available ? "" : " na"}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(q.id)}" aria-label="${esc(
       `${label} ${this._price(q)} ${this._change(q)}`,
     )}">
@@ -577,7 +584,7 @@ export class StockMiniCard extends StockCard {
     const label = this._label(q);
     const loc = this._loc();
     const pct = q.pct !== null ? fmtPct(q.pct, loc) : q.change !== null ? fmtMoney(q.change, "", loc, { decimals: this._config.decimals, sign: true }) : "—";
-    return `<div class="metric clickable ${trend(q.change ?? q.pct)}${q.available ? "" : " na"}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(
+    return `<div class="metric clickable ${this._trend(q)}${q.available ? "" : " na"}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(
       q.id,
     )}" aria-label="${esc(`${label} ${this._price(q)} ${pct}`)}" title="${esc(q.name)}">
       ${this._config.show_history !== false ? this._spark(q) : ""}<span class="lbl">${esc(label)}</span>
