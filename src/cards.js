@@ -301,7 +301,7 @@ export class StockCard extends HTMLElement {
       .filter((q) => !q.missing && (q.pct !== null || q.change !== null))
       .slice(0, 12)
       .map((q) => {
-        const label = String(q.symbol || q.name).slice(0, 10);
+        const label = String(this._label(q)).slice(0, c.show_symbol === false ? 16 : 10);
         const v = q.pct !== null ? fmtPct(q.pct, loc) : fmtMoney(q.change, "", loc, { decimals: c.decimals, sign: true });
         return [label, v.replace(/\s/g, ""), trend(q.change ?? q.pct)];
       });
@@ -403,6 +403,11 @@ export class StockCard extends HTMLElement {
     );
   }
 
+  // What names a quote: its symbol, or its company name with `show_symbol: false`.
+  _label(q) {
+    return this._config.show_symbol === false ? q.name : q.symbol || q.name;
+  }
+
   _row(q) {
     const c = this._config;
     if (q.missing)
@@ -410,9 +415,9 @@ export class StockCard extends HTMLElement {
         c.show_history !== false ? `<span class="spark"></span>` : ""
       }<div class="px"></div></div>`;
     const showSpark = c.show_history !== false;
-    const label = q.symbol || q.name;
+    const label = this._label(q);
     const sub = [];
-    if (c.show_name !== false && q.symbol && q.name !== q.symbol) sub.push(q.name);
+    if (c.show_name !== false && label !== q.name) sub.push(q.name);
     if (q.qty !== null) sub.push(`×${fmtNumber(q.qty, this._loc())}${q.value !== null ? ` · ${fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })}` : ""}`);
     if (!q.available) sub.push(this._t("unavailable"));
     const cls = trend(q.change ?? q.pct);
@@ -563,7 +568,7 @@ export class StockMiniCard extends StockCard {
 
   _metric(q) {
     if (q.missing) return `<div class="metric na" data-key="${esc(q.id)}"><span class="lbl">${esc(q.name)}</span><span class="price"></span><span class="chg">—</span></div>`;
-    const label = q.symbol || q.name;
+    const label = this._label(q);
     const loc = this._loc();
     const pct = q.pct !== null ? fmtPct(q.pct, loc) : q.change !== null ? fmtMoney(q.change, "", loc, { decimals: this._config.decimals, sign: true }) : "—";
     return `<div class="metric clickable ${trend(q.change ?? q.pct)}${q.available ? "" : " na"}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(

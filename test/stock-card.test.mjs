@@ -474,3 +474,12 @@ test("market_states: the state of the quote's exchange, from its own sensor", ()
   assert.equal(quoteOf(hass, { entity: "sensor.stock_a_price" }).market, null, "no option, no state");
   assert.deepEqual(plain(marketOf([{ market: "closed", id: "x" }, { market: "open", id: "y", marketEntity: "sensor.ex_paris" }])), { state: "open", id: "sensor.ex_paris" });
 });
+
+test("show_symbol: false names each quote by its company, not its symbol", () => {
+  const states = base();
+  const sym = make(StockCard, states, { entities: ["sensor.yahoofinance_aapl"] })._render();
+  assert.match(sym, /<div class="sym">AAPL<\/div><div class="nm">Apple<\/div>/);
+  const name = make(StockCard, states, { entities: ["sensor.yahoofinance_aapl"], show_symbol: false })._render();
+  assert.match(name, /<div class="sym">Apple<\/div>/);
+  assert.doesNotMatch(name, /<div class="nm">Apple/);
+});
