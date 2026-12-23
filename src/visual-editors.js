@@ -141,7 +141,7 @@ export class StockEditorBase extends HTMLElement {
 
   // Defaults of the fields: left out of the saved YAML.
   _defaults() {
-    return { ...Object.fromEntries(this.constructor.toggles), history_period: "1d", sort_by: "none", change_display: "both", max_items: 5, illustration_theme: "auto" };
+    return { ...Object.fromEntries(this.constructor.toggles), history_period: "1d", sort_by: "name", change_display: "both", max_items: 5, illustration_theme: "auto" };
   }
 
   // Form data: the configuration with defaults filled in, entities as ids, and the portfolio fields.

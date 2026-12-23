@@ -483,3 +483,18 @@ test("show_symbol: false names each quote by its company, not its symbol", () =>
   assert.match(name, /<div class="sym">Apple<\/div>/);
   assert.doesNotMatch(name, /<div class="nm">Apple/);
 });
+
+test("the name sort follows the displayed label; the card order is no longer a sort", () => {
+  const qs = [
+    { symbol: "A", name: "Zeta", available: true },
+    { symbol: "B", name: "Alpha", available: true },
+  ];
+  assert.deepEqual(plain(sortQuotes(qs, "name").map((q) => q.symbol)), ["A", "B"]);
+  assert.deepEqual(plain(sortQuotes(qs, "name", "en", (q) => q.name).map((q) => q.symbol)), ["B", "A"]);
+  const states = base();
+  const order = (cfg) => [...make(StockCard, states, { entities: ["sensor.yahoofinance_msft", "sensor.yahoofinance_aapl"], ...cfg })._render().matchAll(/<div class="sym">([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(order({}), ["AAPL", "MSFT"], "sorted by name by default");
+  assert.deepEqual(order({ show_symbol: false }), ["Apple", "MSFT"]);
+  const menu = make(StockCard, states, { entities: ["sensor.yahoofinance_aapl"] })._render();
+  assert.doesNotMatch(menu, /<option value="none"/);
+});

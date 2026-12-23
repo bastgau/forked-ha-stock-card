@@ -124,15 +124,16 @@ export const totals = (quotes, { hass, config } = {}) => {
 
 // Sorts: card order, name, change (% of the day, highest first), position value (highest first). Unavailable
 // quotes always go last.
-export const SORTS = ["none", "name", "change", "value"];
-export const sortQuotes = (quotes, by, locale = "en") => {
+export const SORTS = ["name", "change", "value"];
+// `label`: what names a quote on the card (its symbol, or its company name), which the name sort follows.
+export const sortQuotes = (quotes, by, locale = "en", label = (q) => q.symbol || q.name) => {
   const list = [...quotes];
   const key = {
     name: null,
     change: (q) => q.pct,
     value: (q) => q.value,
   }[by];
-  if (by === "name") list.sort((a, b) => String(a.symbol || a.name).localeCompare(String(b.symbol || b.name), locale));
+  if (by === "name") list.sort((a, b) => String(label(a)).localeCompare(String(label(b)), locale));
   else if (key) list.sort((a, b) => (key(b) ?? -Infinity) - (key(a) ?? -Infinity));
   return list.sort((a, b) => Number(!a.available) - Number(!b.available));
 };

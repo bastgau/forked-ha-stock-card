@@ -186,7 +186,7 @@ export class StockCard extends HTMLElement {
     const configs = quoteConfigs(this._hass, this._config);
     const hist = this._config.show_history !== false ? this._history(configs.map((c) => c.entity)) : null;
     const quotes = configs.map((c) => ({ ...quoteOf(this._hass, c, hist?.[c.entity]), points: hist?.[c.entity] ?? null }));
-    const by = SORTS.includes(this._sort) ? this._sort : SORTS.includes(this._config.sort_by) ? this._config.sort_by : "none";
+    const by = SORTS.includes(this._sort) ? this._sort : SORTS.includes(this._config.sort_by) ? this._config.sort_by : "name";
     this._sortUsed = by;
     // A price that moved since the last render flashes (see .tick-* in BASE_STYLE).
     for (const q of quotes) {
@@ -197,7 +197,7 @@ export class StockCard extends HTMLElement {
       }
       this._prices[q.id] = q.price;
     }
-    return sortQuotes(quotes, by, this._loc());
+    return sortQuotes(quotes, by, this._loc(), (q) => this._label(q));
   }
 
   _tick(id) {
@@ -432,7 +432,7 @@ export class StockCard extends HTMLElement {
 
   _sortMenu(quotes) {
     const opts = SORTS.filter((k) => k !== "value" || quotes.some((q) => q.value !== null));
-    const by = opts.includes(this._sortUsed) ? this._sortUsed : "none";
+    const by = opts.includes(this._sortUsed) ? this._sortUsed : "name";
     return `<select class="sort" data-ctl="sort" aria-label="${esc(this._t("sort_by"))}" title="${esc(this._t("sort_by"))}">${opts
       .map((k) => `<option value="${k}"${k === by ? " selected" : ""}>${esc(this._t(`sort_${k}`))}</option>`)
       .join("")}</select>`;
