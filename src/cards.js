@@ -2,7 +2,7 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, nf, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
-import { dayOf, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
+import { dayOf, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
@@ -97,7 +97,7 @@ export class StockCard extends HTMLElement {
   // What the render depends on: registries, language and the states of the quotes.
   _signature() {
     const h = this._hass;
-    // The dark mode picks the illustration's day or night picture; a new day ends the changes of the one before.
+    // The dark mode picks the illustration's day or night picture; a new day changes what "today" is.
     const sig = [h.entities, h.language, h.locale?.language, h.themes?.darkMode, dayOf(h)];
     for (const c of quoteConfigs(h, this._config)) sig.push(h.states[c.entity]);
     // The exchange state sensors of `market_states`.
@@ -186,6 +186,7 @@ export class StockCard extends HTMLElement {
     const configs = quoteConfigs(this._hass, this._config);
     const hist = this._config.show_history !== false ? this._history(configs.map((c) => c.entity)) : null;
     const quotes = configs.map((c) => ({ ...quoteOf(this._hass, c, hist?.[c.entity]), points: hist?.[c.entity] ?? null }));
+    this._session = markSessions(quotes);
     const by = SORTS.includes(this._sort) ? this._sort : SORTS.includes(this._config.sort_by) ? this._config.sort_by : "name";
     this._sortUsed = by;
     // A price that moved since the last render flashes (see .tick-* in BASE_STYLE).
@@ -267,10 +268,8 @@ export class StockCard extends HTMLElement {
     const n = quotes.length;
     const known = marketOf(quotes);
     const market = c.show_market_state !== false ? known : null;
-    // The day's move of the portfolio, else of the quotes on average: those of today's session, no move without any.
-    const withPct = quotes.filter((q) => (q.pct ?? null) !== null);
-    const fresh = withPct.filter((q) => !q.stale).map((q) => q.pct);
-    const pcts = fresh.length || !withPct.length ? fresh : [0];
+    // The day's move of the portfolio, else of the quotes on average: those of the latest session.
+    const pcts = quotes.filter((q) => !q.stale && (q.pct ?? null) !== null).map((q) => q.pct);
     const dayTrend = tots.length === 1 && tots[0].pct !== null ? trend(tots[0].pct) : pcts.length ? trend(pcts.reduce((a, b) => a + b, 0)) : "idle";
     // Status: the market closed, else the day's trend. It colours the icon, the strip and the scene.
     const status = known?.state === "closed" ? "closed" : dayTrend === "idle" ? "flat" : dayTrend;
@@ -355,6 +354,12 @@ export class StockCard extends HTMLElement {
     return fmtMoney(q.price, q.unit, this._loc(), { decimals: this._config.decimals });
   }
 
+  // What the day's change is of: "today", or the date of the latest session ("Fri, Dec 18") when it is past.
+  _day() {
+    if (!this._session || this._session >= dayOf(this._hass)) return this._t("today");
+    return new Intl.DateTimeFormat(this._loc(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${this._session}T00:00:00Z`));
+  }
+
   _total(tots) {
     if (this._config.show_total === false || !tots.length) return "";
     const loc = this._loc();
@@ -365,7 +370,7 @@ export class StockCard extends HTMLElement {
         if (tot.change !== null)
           parts.push(
             `<span class="chg ${trend(tot.change)}">${esc(fmtMoney(tot.change, tot.unit, loc, { decimals: d, sign: true }))} (${esc(fmtPct(tot.pct, loc))}) <span class="muted">${esc(
-              this._t("today"),
+              this._day(),
             )}</span></span>`,
           );
         if (tot.gain !== null)

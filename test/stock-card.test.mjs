@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { load } from "./load.mjs";
 import { source } from "./source.mjs";
 
-const { StockCard, StockMiniCard, quoteOf, quoteConfigs, totals, sortQuotes, marketOf, fmtMoney, fmtPct, spark, downsample, isYahoo, sameSig, trend, rateOf, dayOf, isPastSession } = load(
+const { StockCard, StockMiniCard, quoteOf, quoteConfigs, totals, sortQuotes, marketOf, fmtMoney, fmtPct, spark, downsample, isYahoo, sameSig, trend, rateOf, dayOf, sessionOf } = load(
   "stock-card.js",
-  ["StockCard", "StockMiniCard", "quoteOf", "quoteConfigs", "totals", "sortQuotes", "marketOf", "fmtMoney", "fmtPct", "spark", "downsample", "isYahoo", "sameSig", "trend", "rateOf", "dayOf", "isPastSession"],
+  ["StockCard", "StockMiniCard", "quoteOf", "quoteConfigs", "totals", "sortQuotes", "marketOf", "fmtMoney", "fmtPct", "spark", "downsample", "isYahoo", "sameSig", "trend", "rateOf", "dayOf", "sessionOf"],
 );
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -530,36 +530,61 @@ test("sorting by gain and by change, in both directions; quotes without the figu
   assert.deepEqual(menu("sensor.yahoofinance_aapl", {}), ["name:Name", "change:Change +", "change_asc:Change −"], "no position: no gain sort");
 });
 
-test("a market not opened yet today: its last change is grey and out of the day's figures", () => {
-  const day = (offset) => `${dayOf({}, new Date(Date.now() + offset * 864e5))} 09:30:00`;
-  const quote = (name, price, prev, time) => ({ state: String(price), attributes: { friendly_name: name, exchange: "X", previous_close: prev, regular_market_change: -999, regular_market_time: time, quantity: 10, initial_investment: 500, unit_of_measurement: "EUR" } });
-  const states = { "sensor.a_price": quote("Paris", 101, 100, day(0)), "sensor.b_price": quote("York", 80, 100, day(-1)), "sensor.c_price": quote("Tokyo", 99, 100, day(0)) };
-  const entities = Object.fromEntries(Object.keys(states).map((id) => [id, { labels: ["stocks"] }]));
-  const el = make(StockCard, states, { label: "stocks", sort_by: "change_asc" });
-  el._hass.entities = entities;
+const held = (name, price, prev, time) => ({ state: String(price), attributes: { friendly_name: name, previous_close: prev, regular_market_change: -999, regular_market_time: time, quantity: 10, initial_investment: 500, unit_of_measurement: "EUR" } });
+const labelled = (states, config = {}) => {
+  const el = make(StockCard, states, { label: "stocks", show_market_state: false, ...config });
+  el._hass.entities = Object.fromEntries(Object.keys(states).map((id) => [id, { labels: ["stocks"] }]));
+  return el;
+};
+
+test("the day's figures are of the latest session: an earlier one is grey and left out", () => {
+  const now = Date.now();
+  const day = (offset) => `${dayOf({}, new Date(now + offset * 864e5))} 09:30:00`;
+  const states = { "sensor.a_price": held("Paris", 101, 100, day(0)), "sensor.b_price": held("York", 80, 100, day(-1)), "sensor.c_price": held("Tokyo", 98, 100, day(0)) };
+  const el = labelled(states, { sort_by: "change_asc" });
   const quotes = el._quotes();
   assert.deepEqual(plain(quotes.map((q) => [q.name, q.stale])), [["Tokyo", false], ["Paris", false], ["York", true]], "stale last in the change sort");
   const [tot] = el._totals(quotes);
-  assert.ok(Math.abs(tot.change) < 1e-9, "+10 and -10, without the -200 of yesterday");
-  assert.equal(tot.value, 2800);
+  assert.ok(Math.abs(tot.change + 10) < 1e-9, "+10 and -20, without the -200 of the day before");
+  assert.equal(tot.value, 2790);
   assert.match(el._row(quotes[2]), /<div class="chg idle">-€20\.00 \(-20\.00%\)</);
   assert.match(el._row(quotes[1]), /<div class="chg up">/);
-  // every market still closed: no move, rather than yesterday's
-  const none = make(StockCard, { "sensor.b_price": states["sensor.b_price"] }, { label: "stocks" });
-  none._hass.entities = entities;
-  assert.equal(none._totals(none._quotes())[0].change, 0);
-  assert.match(none._render(), /<span class="chip flat" title="0\.00%"/);
+  assert.match(el._total([tot]), /<span class="muted">today</);
   // the position's own regular_market_change is not taken for a change per share
   assert.equal(quoteOf(el._hass, { entity: "sensor.a_price" }).change, 1);
 });
 
-test("the day of a quote follows Home Assistant's time zone", () => {
+test("weekend: the whole last session counts, under its date", () => {
+  const el = labelled({ "sensor.a_price": held("Paris", 101, 100, "2020-12-18 17:35:20"), "sensor.b_price": held("York", 80, 100, "2020-12-18 22:00:03") });
+  const tots = el._totals(el._quotes());
+  assert.equal(tots[0].change, -190);
+  assert.match(el._total(tots), /<span class="muted">Fri, Dec 18</);
+  el._config.language = "fr";
+  assert.match(el._total(tots), /<span class="muted">ven\. 18 déc\.</);
+});
+
+test("a holiday in Paris only: New York alone counts, that day and the weekend after", () => {
+  const el = labelled({ "sensor.a_price": held("Paris", 101, 100, "2020-12-17 17:35:20"), "sensor.b_price": held("York", 80, 100, "2020-12-18 22:00:03") });
+  const quotes = el._quotes();
+  assert.deepEqual(plain(quotes.map((q) => [q.name, q.stale])), [["Paris", true], ["York", false]]);
+  assert.equal(el._totals(quotes)[0].change, -200);
+  assert.match(el._render(), /Fri, Dec 18/);
+});
+
+test("quotes without a session date keep counting as today's", () => {
+  const el = make(StockCard, base(), { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 2 }] });
+  const quotes = el._quotes();
+  assert.equal(quotes[0].stale, false);
+  assert.match(el._total(el._totals(quotes)), /<span class="muted">today</);
+});
+
+test("the session of a quote follows Home Assistant's time zone", () => {
   const tokyo = { config: { time_zone: "Asia/Tokyo" } };
   assert.equal(dayOf(tokyo, new Date("2026-12-22T16:00:00Z")), "2026-12-23");
-  assert.equal(isPastSession(tokyo, "2020-01-01 10:00:00"), true);
-  assert.equal(isPastSession(tokyo, new Date().toISOString()), false);
-  assert.equal(isPastSession(tokyo, undefined), false);
-  assert.equal(isPastSession(tokyo, "unknown"), false);
+  assert.equal(sessionOf(tokyo, "2026-12-22 17:35:06"), "2026-12-22");
+  assert.equal(sessionOf(tokyo, "2026-12-22T16:00:00Z"), "2026-12-23");
+  assert.equal(sessionOf(tokyo, undefined), null);
+  assert.equal(sessionOf(tokyo, "unknown"), null);
 });
 
 test("a configured entity that does not exist says so", () => {

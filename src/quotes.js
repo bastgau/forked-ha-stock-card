@@ -108,14 +108,24 @@ export const dayOf = (hass, date = new Date()) => {
   return new Intl.DateTimeFormat("en-CA", zone ? { ...opts, timeZone: zone } : opts).format(date);
 };
 
-// Whether a `regular_market_time` is of an earlier day: the market has not opened today, so the change is the one of
-// its last session. A time without an offset ("2026-12-22 17:35:06") is in Home Assistant's time zone.
-export const isPastSession = (hass, time) => {
-  const m = /^(\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+)?(Z|[+-]\d{2}:?\d{2})?$/.exec(String(time ?? "").trim());
-  if (!m) return false;
-  const date = m[2] ? new Date(String(time).trim().replace(" ", "T")) : null;
-  if (date && Number.isNaN(date.getTime())) return false;
-  return (date ? dayOf(hass, date) : m[1]) < dayOf(hass);
+// The day (YYYY-MM-DD) of the session a `regular_market_time` belongs to, null without one. A time without an offset
+// ("2026-12-22 17:35:06") is in Home Assistant's time zone.
+export const sessionOf = (hass, time) => {
+  const text = String(time ?? "").trim();
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+)?(Z|[+-]\d{2}:?\d{2})?$/.exec(text);
+  if (!m) return null;
+  if (!m[2]) return m[1];
+  const date = new Date(text.replace(" ", "T"));
+  return Number.isNaN(date.getTime()) ? null : dayOf(hass, date);
+};
+
+// The day's figures are those of the latest session among the quotes: the quotes last traded on an earlier day (their
+// market has not opened since: not yet, or a holiday) are marked `stale`, shown in grey and left out. Returns that
+// session, or null when a quote gives a change without a date (it is then today's).
+export const markSessions = (quotes) => {
+  const latest = quotes.reduce((d, q) => (q.session && (!d || q.session > d) ? q.session : d), null);
+  for (const q of quotes) q.stale = !!q.session && q.session < latest;
+  return quotes.some((q) => !q.session && !q.periodic && (q.change ?? null) !== null) ? null : latest;
 };
 
 // Everything a row shows, from a sensor and its configuration. `hist` (optional): its points over the period,
@@ -166,8 +176,8 @@ export const quoteOf = (hass, c, hist) => {
     change,
     pct,
     periodic,
-    // The change is the one of an earlier session: shown in grey, left out of the day's figures.
-    stale: !yahoo && !periodic && isPastSession(hass, a.regular_market_time),
+    // The day of the session the change is of, when the sensor gives it (see markSessions).
+    session: yahoo || periodic ? null : sessionOf(hass, a.regular_market_time),
     market: MARKET_STATES[String(marketState || "").toUpperCase()] || null,
     marketEntity,
     available: price !== null,

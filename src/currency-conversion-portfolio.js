@@ -74,7 +74,7 @@ export const rateEntities = (hass, config) => {
 // `currency` set, one in that currency for every quote whose currency has a rate (converted at the current rate:
 // the move of the rate itself is not in the day change nor in the gain), and one per currency left without a rate
 // (`noRate`). Only quotes with a quantity count; the day change only adds the ones that know it,
-// and a market not opened yet today (`stale`) counts for no move.
+// and a quote of an earlier session (`stale`) counts for no move.
 export const totals = (quotes, { hass, config } = {}) => {
   const to = targetCurrency(config);
   const by = new Map();
