@@ -369,13 +369,13 @@ export class StockCard extends HTMLElement {
         const parts = [];
         if (tot.change !== null)
           parts.push(
-            `<span class="chg ${trend(tot.change)}">${esc(fmtMoney(tot.change, tot.unit, loc, { decimals: d, sign: true }))} (${esc(fmtPct(tot.pct, loc))}) <span class="muted">${esc(
+            `<span class="chg ${trend(tot.change)}">${esc(fmtMoney(tot.change, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(fmtPct(tot.pct, loc))}) <span class="muted">${esc(
               this._day(),
             )}</span></span>`,
           );
         if (tot.gain !== null)
           parts.push(
-            `<span class="chg ${trend(tot.gain)}"><span class="muted">${esc(this._t("gain"))}</span> ${esc(fmtMoney(tot.gain, tot.unit, loc, { decimals: d, sign: true }))} (${esc(
+            `<span class="chg ${trend(tot.gain)}"><span class="muted">${esc(this._t("gain"))}</span> ${esc(fmtMoney(tot.gain, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(
               fmtPct(tot.gainPct, loc),
             )})</span>`,
           );
@@ -432,9 +432,9 @@ export class StockCard extends HTMLElement {
     if (c.show_name !== false && label !== q.name) sub.push(q.name);
     const subHtml = sub.map(esc);
     if (q.qty !== null) subHtml.push(esc(`×${fmtNumber(q.qty, this._loc())}${q.value !== null ? ` · ${fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })}` : ""}`));
-    // The gain of the position, in the colour of its sign.
+    // The gain of the position, in the colour of its sign, without decimals as in the total.
     if (q.gain !== null) {
-      const text = `${fmtMoney(q.gain, q.unit, this._loc(), { decimals: c.decimals, sign: true })} (${fmtPct(q.gainPct, this._loc())})`;
+      const text = `${fmtMoney(q.gain, q.unit, this._loc(), { decimals: 0, sign: true })} (${fmtPct(q.gainPct, this._loc())})`;
       subHtml.push(`<span class="gain ${trend(q.gain)}">${esc(text)}</span>`);
     }
     if (!q.available) subHtml.push(esc(this._t("unavailable")));

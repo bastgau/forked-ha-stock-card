@@ -593,3 +593,16 @@ test("the session of a quote follows Home Assistant's time zone", () => {
 test("a configured entity that does not exist says so", () => {
   assert.match(make(StockCard, base(), { entities: ["sensor.gone"] })._render(), /<div class="nm">Entity not found|<div class="nm">Unknown entity/);
 });
+
+test("gains and losses have no decimals, in a position and in the total; prices and values keep theirs", () => {
+  const el = make(StockCard, base(), { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 150.15 }], decimals: 2 });
+  const quotes = el._quotes();
+  const row = el._row(quotes[0]);
+  assert.match(row, /<span class="gain up">\+\$150 \(\+33\.20%\)</);
+  assert.match(row, /×3 · \$600\.00/);
+  assert.match(row, /\$200\.00/);
+  const total = el._total(el._totals(quotes));
+  assert.match(total, />\+\$6 \(\+1\.01%\)/);
+  assert.match(total, /<\/span> \+\$150 \(\+33\.20%\)/);
+  assert.match(total, /<div class="v">\$600\.00</);
+});
