@@ -549,6 +549,9 @@ test("the day's figures are of the latest session: an earlier one is grey and le
   assert.equal(tot.value, 2790);
   assert.match(el._row(quotes[2]), /<div class="chg idle">-€20\.00 \(-20\.00%\)</);
   assert.match(el._row(quotes[1]), /<div class="chg up">/);
+  assert.match(el._row(quotes[2]), /class="row clickable stale"/, "name and price in grey too");
+  assert.match(el._row(quotes[1]), /class="row clickable"/);
+  assert.match(StockMiniCard.prototype._metric.call(el, quotes[2]), /class="metric clickable idle stale"/);
   assert.match(el._total([tot]), /<span class="muted">today</);
   // the position's own regular_market_change is not taken for a change per share
   assert.equal(quoteOf(el._hass, { entity: "sensor.a_price" }).change, 1);

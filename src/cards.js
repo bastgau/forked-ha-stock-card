@@ -439,7 +439,7 @@ export class StockCard extends HTMLElement {
     }
     if (!q.available) subHtml.push(esc(this._t("unavailable")));
     const cls = this._trend(q);
-    return `<div class="row clickable${q.available ? "" : " na"}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(q.id)}" aria-label="${esc(
+    return `<div class="row clickable${q.available ? "" : " na"}${q.stale ? " stale" : ""}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(q.id)}" aria-label="${esc(
       `${label} ${this._price(q)} ${this._change(q)}`,
     )}">
       <div class="who"><div class="sym">${esc(label)}</div>${subHtml.length ? `<div class="nm">${subHtml.join(" · ")}</div>` : ""}</div>
@@ -589,7 +589,7 @@ export class StockMiniCard extends StockCard {
     const label = this._label(q);
     const loc = this._loc();
     const pct = q.pct !== null ? fmtPct(q.pct, loc) : q.change !== null ? fmtMoney(q.change, "", loc, { decimals: this._config.decimals, sign: true }) : "—";
-    return `<div class="metric clickable ${this._trend(q)}${q.available ? "" : " na"}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(
+    return `<div class="metric clickable ${this._trend(q)}${q.available ? "" : " na"}${q.stale ? " stale" : ""}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(
       q.id,
     )}" aria-label="${esc(`${label} ${this._price(q)} ${pct}`)}" title="${esc(q.name)}">
       ${this._config.show_history !== false ? this._spark(q) : ""}<span class="lbl">${esc(label)}</span>

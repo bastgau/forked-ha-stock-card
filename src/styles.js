@@ -163,7 +163,7 @@ export const FULL_STYLE = `
   .row .px { text-align: right; min-width: 0; }
   .row .price { display: inline-block; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; border-radius: 4px; padding: 0 2px; margin: 0 -2px; }
   .row .chg { font-size: 12px; }
-  .row.na .price, .row.na .sym { color: var(--secondary-text-color); }
+  .row:is(.na, .stale) :is(.price, .sym) { color: var(--secondary-text-color); }
   @container (max-width: 279px) {
     .list { grid-template-columns: minmax(0, 1fr) minmax(70px, auto); }
     .row .spark { display: none; }
@@ -184,7 +184,7 @@ export const MINI_STYLE = `
   .metric .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
   .metric .price { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; border-radius: 4px; padding: 0 2px; }
   .metric .chg { text-align: right; font-weight: 500; }
-  .metric.na .lbl, .metric.na .price { color: var(--secondary-text-color); }
+  .metric:is(.na, .stale) :is(.lbl, .price) { color: var(--secondary-text-color); }
   .foot { font-size: 12px; color: var(--secondary-text-color); }
   @container (max-width: 229px) {
     .metric { grid-template-columns: minmax(0, 1fr) minmax(56px, auto); }
