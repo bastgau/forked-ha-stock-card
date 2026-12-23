@@ -69,12 +69,37 @@ export const quoteConfigs = (hass, config) => {
     seen.add(c.entity);
     if (config.name_replace) c.name_replace = config.name_replace;
     if (fromLabel) c.from_label = true;
+    if (config.market_states) c.market_states = config.market_states;
     out.push(c);
   }
   return out;
 };
 
-export const MARKET_STATES = { REGULAR: "open", PRE: "pre", PREPRE: "pre", POST: "post", POSTPOST: "post", CLOSED: "closed" };
+export const MARKET_STATES = { REGULAR: "open", OPEN: "open", PRE: "pre", PREPRE: "pre", POST: "post", POSTPOST: "post", CLOSED: "closed" };
+
+// Words of a quote's `exchange` attribute that point to an exchange of `market_states`, besides the key itself.
+const EXCHANGE_WORDS = {
+  paris: ["euronext"],
+  frankfurt: ["xetra", "deutsche"],
+  london: ["lse"],
+  new_york: ["nyse", "nasdaq"],
+};
+
+// The `market_states` sensor of a quote: the one whose key (paris, new_york...) or alias is in its `exchange`.
+export const marketSensorOf = (map, a) => {
+  const exchange = String(a?.exchange ?? "").toLowerCase();
+  if (!map || typeof map !== "object" || !exchange) return null;
+  for (const [key, id] of Object.entries(map)) {
+    const k = String(key).toLowerCase().trim().replace(/[\s-]+/g, "_");
+    const words = [k.replace(/_/g, " "), ...(EXCHANGE_WORDS[k] || [])];
+    if (typeof id === "string" && words.some((w) => exchange.includes(w))) return id;
+  }
+  return null;
+};
+
+// The sensors of `market_states`, to follow their states.
+export const marketEntities = (config) =>
+  config.market_states && typeof config.market_states === "object" ? Object.values(config.market_states).filter((id) => typeof id === "string") : [];
 
 // Everything a row shows, from a sensor and its configuration. `hist` (optional): its points over the period,
 // used for the change of a sensor that gives none (anything but Yahoo Finance).
@@ -105,6 +130,9 @@ export const quoteOf = (hass, c, hist) => {
     pct = first ? (100 * change) / first : null;
     periodic = true;
   }
+  // Not Yahoo Finance: the state of the exchange the quote is listed on, from a sensor of `market_states`.
+  const marketEntity = yahoo ? null : marketSensorOf(c.market_states, a);
+  const marketState = yahoo ? a.marketState : hass.states[marketEntity]?.state;
   const symbol = a.symbol || (yahoo ? c.entity.replace(/^sensor\.yahoofinance_/, "").toUpperCase() : "");
   const name = c.name || cleanName(a.shortName || a.longName || a.friendly_name, c.name_replace) || symbol || c.entity;
   const heldQty = c.from_label ? num(a.quantity) : null;
@@ -121,7 +149,8 @@ export const quoteOf = (hass, c, hist) => {
     change,
     pct,
     periodic,
-    market: yahoo ? MARKET_STATES[String(a.marketState || "").toUpperCase()] || null : null,
+    market: MARKET_STATES[String(marketState || "").toUpperCase()] || null,
+    marketEntity,
     available: price !== null,
     qty,
     cost,

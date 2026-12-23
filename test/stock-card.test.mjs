@@ -453,3 +453,24 @@ test("label: change from the previous close, position from quantity and initial 
   // an explicit entity is left alone: no automatic position
   assert.equal(quoteOf(hass, { entity: c.entity }).qty, null);
 });
+
+test("market_states: the state of the quote's exchange, from its own sensor", () => {
+  const { states, entities } = mqttStock("a");
+  const price = states["sensor.stock_a_price"];
+  const sensors = {
+    "sensor.ex_paris": { entity_id: "sensor.ex_paris", state: "REGULAR", attributes: {} },
+    "sensor.ex_ny": { entity_id: "sensor.ex_ny", state: "CLOSED", attributes: {} },
+  };
+  const hass = { states: { ...states, ...sensors }, entities, language: "en" };
+  const map = { paris: "sensor.ex_paris", new_york: "sensor.ex_ny" };
+  price.attributes.exchange = "Euronext Paris";
+  const q = quoteOf(hass, { entity: "sensor.stock_a_price", market_states: map });
+  assert.equal(q.market, "open");
+  assert.equal(q.marketEntity, "sensor.ex_paris");
+  price.attributes.exchange = "Nasdaq";
+  assert.equal(quoteOf(hass, { entity: "sensor.stock_a_price", market_states: map }).market, "closed");
+  price.attributes.exchange = "Deutsche Börse Xetra";
+  assert.equal(quoteOf(hass, { entity: "sensor.stock_a_price", market_states: map }).market, null, "no sensor for this exchange");
+  assert.equal(quoteOf(hass, { entity: "sensor.stock_a_price" }).market, null, "no option, no state");
+  assert.deepEqual(plain(marketOf([{ market: "closed", id: "x" }, { market: "open", id: "y", marketEntity: "sensor.ex_paris" }])), { state: "open", id: "sensor.ex_paris" });
+});

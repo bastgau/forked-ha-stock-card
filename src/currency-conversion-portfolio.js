@@ -142,7 +142,7 @@ export const sortQuotes = (quotes, by, locale = "en") => {
 export const marketOf = (quotes) => {
   for (const m of ["open", "pre", "post", "closed"]) {
     const q = quotes.find((x) => x.market === m);
-    if (q) return { state: m, id: q.id };
+    if (q) return { state: m, id: q.marketEntity || q.id };
   }
   return null;
 };

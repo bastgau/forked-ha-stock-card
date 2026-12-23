@@ -2,7 +2,7 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, nf, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
-import { quoteConfigs, quoteOf } from "./quotes.js";
+import { marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
@@ -64,6 +64,8 @@ export class StockCard extends HTMLElement {
     if (!config) throw new Error("Invalid configuration");
     if (config.entities !== undefined && !Array.isArray(config.entities)) throw new Error("entities must be a list");
     if (config.label !== undefined && typeof config.label !== "string") throw new Error("label must be a string");
+    if (config.market_states !== undefined && (typeof config.market_states !== "object" || Array.isArray(config.market_states)))
+      throw new Error("market_states must be a mapping of exchanges to sensors");
     if (config.name_replace !== undefined && !Array.isArray(config.name_replace)) throw new Error("name_replace must be a list");
     if (config.exchange_rates !== undefined && (typeof config.exchange_rates !== "object" || Array.isArray(config.exchange_rates)))
       throw new Error("exchange_rates must be a mapping of currencies to rates");
@@ -98,6 +100,8 @@ export class StockCard extends HTMLElement {
     // The dark mode picks the illustration's day or night picture.
     const sig = [h.entities, h.language, h.locale?.language, h.themes?.darkMode];
     for (const c of quoteConfigs(h, this._config)) sig.push(h.states[c.entity]);
+    // The exchange state sensors of `market_states`.
+    for (const id of marketEntities(this._config)) sig.push(h.states[id]);
     // The exchange rates of a total converted to `currency`.
     for (const id of rateEntities(h, this._config)) sig.push(h.states[id]);
     return sig;
