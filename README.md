@@ -21,6 +21,7 @@ Lovelace cards for Home Assistant to follow stock and market quotes: price, chan
 Supported integrations:
 
 - [Yahoo Finance](https://github.com/iprak/yahoofinance) — stocks, indices, funds and currencies, with the day's change and the market status;
+- sensors of a Home Assistant label (`label`), such as MQTT sensors publishing price and change attributes;
 - any other price sensor (a crypto-currency, a commodity, a fund from another integration…) — its change is taken from its history.
 
 Yahoo Finance sensors are **discovered automatically**: with no configuration, the card lists them all.
@@ -153,6 +154,8 @@ zoom: true
 | Option | Card | Default | Description |
 |---|---|---|---|
 | `entities` | both | Every Yahoo Finance sensor | Quotes to show, in this order: entity ids, or objects with `entity` and optional `name`, `quantity` and `purchase_price` |
+| `label` | both | — | Home Assistant label (id or name): lists its sensors, one price sensor per device (e.g. MQTT sensors), when `entities` is not set. YAML-only |
+| `name_replace` | both | — | Words removed from the automatic names; an item is a string (removed) or `{from, to}`. Case-sensitive. YAML-only |
 | `entities[].name` | both | Company name | Name shown under the symbol (Yahoo Finance: `shortName`, else `longName`, else the friendly name) |
 | `entities[].quantity` | both | — | Shares (or units) held: shows the position value and adds it to the portfolio total |
 | `entities[].purchase_price` | both | — | Price paid per share, in the quote's currency: adds the gain to the portfolio total |

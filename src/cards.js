@@ -63,6 +63,8 @@ export class StockCard extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     if (config.entities !== undefined && !Array.isArray(config.entities)) throw new Error("entities must be a list");
+    if (config.label !== undefined && typeof config.label !== "string") throw new Error("label must be a string");
+    if (config.name_replace !== undefined && !Array.isArray(config.name_replace)) throw new Error("name_replace must be a list");
     if (config.exchange_rates !== undefined && (typeof config.exchange_rates !== "object" || Array.isArray(config.exchange_rates)))
       throw new Error("exchange_rates must be a mapping of currencies to rates");
     this._config = config;

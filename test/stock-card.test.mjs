@@ -398,3 +398,40 @@ test("header icon: the Yahoo Finance logo as a badge when a quote comes from Yah
   const other = { ...base(), "sensor.btc": { state: "50000", attributes: { unit_of_measurement: "USD" } } };
   assert.doesNotMatch(make(StockCard, other, { entities: ["sensor.btc"] })._render(), /class="brand"/);
 });
+
+const mqttStock = (key, label = "Stock Lyxor MSCI World") => {
+  const attrs = { symbol: "EWLD.PA", regular_market_change: -0.1, regular_market_change_percent: -0.23, unit_of_measurement: "EUR" };
+  const states = {};
+  const entities = {};
+  for (const [suffix, state, title] of [["price", "41.45", "Price"], ["break_even_price", "24.59", "Break Even Price"], ["balance", "5803.7", "Balance"]]) {
+    const id = `sensor.stock_${key}_${suffix}`;
+    states[id] = { entity_id: id, state, attributes: { ...attrs, friendly_name: `${label} ${title}` } };
+    entities[id] = { platform: "mqtt", device_id: key, labels: ["finance"] };
+  }
+  return { states, entities };
+};
+
+test("label: the labelled sensors are listed, one price sensor per device", () => {
+  const a = mqttStock("a");
+  const b = mqttStock("b");
+  const hass = { states: { ...a.states, ...b.states, ...base() }, entities: { ...a.entities, ...b.entities }, language: "en" };
+  assert.deepEqual(plain(quoteConfigs(hass, { label: "finance" }).map((c) => c.entity)), ["sensor.stock_a_price", "sensor.stock_b_price"]);
+  assert.deepEqual(plain(quoteConfigs(hass, { label: "Finance" }).map((c) => c.entity)), ["sensor.stock_a_price", "sensor.stock_b_price"]);
+  assert.deepEqual(plain(quoteConfigs(hass, { label: "nope" })), []);
+  hass.labels = { finance: { name: "Bourse" } };
+  assert.equal(quoteConfigs(hass, { label: "bourse" }).length, 2);
+  assert.equal(quoteConfigs(hass, { label: "finance", entities: ["sensor.btc"] }).length, 1, "entities win");
+});
+
+test("name_replace strips words from the automatic name only", () => {
+  const { states, entities } = mqttStock("a");
+  const hass = { states, entities, language: "en" };
+  const cfg = { label: "finance", name_replace: ["Stock ", " Price"] };
+  const [c] = quoteConfigs(hass, cfg);
+  const q = quoteOf(hass, c);
+  assert.equal(q.name, "Lyxor MSCI World");
+  assert.equal(q.price, 41.45);
+  assert.equal(q.pct, -0.23);
+  assert.equal(quoteOf(hass, { ...c, name: "Mon nom" }).name, "Mon nom");
+  assert.equal(quoteOf(hass, { ...c, name_replace: [{ from: "Stock", to: "ETF" }] }).name, "ETF Lyxor MSCI World Price");
+});

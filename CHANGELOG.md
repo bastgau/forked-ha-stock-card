@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 - 2026-12-23
+
+### Features
+- `label` option: the card lists the sensors of a Home Assistant label (one price sensor per device), so quotes published by MQTT sensors need no `entities` list. Quote attributes in snake_case (`regular_market_change`, `regular_market_change_percent`) are read too.
+- `name_replace` option: words removed from (or replaced in) the automatic names, e.g. `Stock Lyxor MSCI World Price` becomes `Lyxor MSCI World` with `["Stock ", " Price"]`.
+
 ## 1.3.6 - 2026-12-10
 
 ### Fixes

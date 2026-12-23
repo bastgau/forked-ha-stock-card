@@ -17,16 +17,60 @@ export const yahooEntities = (hass) =>
     .filter((id) => isYahoo(hass, id))
     .sort();
 
+// The price sensors carrying a Home Assistant label (its id or its name, case ignored), e.g. MQTT sensors published
+// by a script: one per device (else per symbol), the "price" one when a device exposes several sensors that share
+// the same quote attributes (price, balance, quantity...).
+export const labelledEntities = (hass, label) => {
+  const wanted = String(label ?? "").trim().toLowerCase();
+  if (!wanted) return [];
+  const ids = new Set([wanted]);
+  for (const [id, l] of Object.entries(hass.labels || {})) {
+    if (id.toLowerCase() === wanted || String(l?.name ?? "").toLowerCase() === wanted) ids.add(id.toLowerCase());
+  }
+  const hasLabel = (labels) => Array.isArray(labels) && labels.some((l) => ids.has(String(l).toLowerCase()));
+  const groups = new Map();
+  for (const id of Object.keys(hass.states || {}).sort()) {
+    if (!id.startsWith("sensor.")) continue;
+    const reg = hass.entities?.[id];
+    if (!reg || reg.hidden) continue;
+    if (!hasLabel(reg.labels) && !hasLabel(hass.devices?.[reg.device_id]?.labels)) continue;
+    const key = reg.device_id || hass.states[id].attributes?.symbol || id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(id);
+  }
+  const isPrice = (id) => /_price$/.test(id) && !/_(break_even|purchase|target)_price$/.test(id);
+  return [...groups.values()].map((g) => g.find(isPrice) || g[0]).sort();
+};
+
+// Removes the words of `replace` from an automatic name. An item is a string (removed) or { from, to }.
+// Case is respected, the result is trimmed and its spaces collapsed.
+export const cleanName = (name, replace) => {
+  let out = String(name ?? "");
+  for (const r of Array.isArray(replace) ? replace : replace ? [replace] : []) {
+    const from = typeof r === "string" ? r : r?.from;
+    if (!from) continue;
+    out = out.split(from).join(typeof r === "string" ? "" : String(r.to ?? ""));
+  }
+  return out.replace(/\s+/g, " ").trim() || String(name ?? "");
+};
+
 // The configured quotes: `entities` (entity ids, or objects with entity, name, quantity, purchase_price),
-// else every Yahoo Finance sensor. Duplicates are kept once.
+// else the sensors of `label`, else every Yahoo Finance sensor. Duplicates are kept once.
+// `name_replace` is handed to each quote for its automatic name.
 export const quoteConfigs = (hass, config) => {
-  const list = Array.isArray(config.entities) && config.entities.length ? config.entities : yahooEntities(hass);
+  const list =
+    Array.isArray(config.entities) && config.entities.length
+      ? config.entities
+      : config.label
+        ? labelledEntities(hass, config.label)
+        : yahooEntities(hass);
   const seen = new Set();
   const out = [];
   for (const item of list) {
     const c = typeof item === "string" ? { entity: item } : item && typeof item === "object" ? { ...item } : null;
     if (!c?.entity || seen.has(c.entity)) continue;
     seen.add(c.entity);
+    if (config.name_replace) c.name_replace = config.name_replace;
     out.push(c);
   }
   return out;
@@ -43,8 +87,8 @@ export const quoteOf = (hass, c, hist) => {
   const yahoo = isYahoo(hass, c.entity);
   const price = num(s.state) ?? num(a.regularMarketPrice);
   const unit = a.unit_of_measurement || a.currency || a.currencySymbol || "";
-  let change = num(a.regularMarketChange ?? a.change);
-  let pct = num(a.regularMarketChangePercent ?? a.change_percent ?? a.changePercent);
+  let change = num(a.regularMarketChange ?? a.change ?? a.regular_market_change);
+  let pct = num(a.regularMarketChangePercent ?? a.change_percent ?? a.changePercent ?? a.regular_market_change_percent);
   const prev = num(a.regularMarketPreviousClose ?? a.previous_close);
   // Previous close known: the change follows the live price (the state may be newer than the change attributes).
   if (prev && price !== null && change === null) change = price - prev;
@@ -58,7 +102,7 @@ export const quoteOf = (hass, c, hist) => {
     periodic = true;
   }
   const symbol = a.symbol || (yahoo ? c.entity.replace(/^sensor\.yahoofinance_/, "").toUpperCase() : "");
-  const name = c.name || a.shortName || a.longName || a.friendly_name || symbol || c.entity;
+  const name = c.name || cleanName(a.shortName || a.longName || a.friendly_name, c.name_replace) || symbol || c.entity;
   const qty = num(c.quantity);
   const cost = num(c.purchase_price);
   return {
