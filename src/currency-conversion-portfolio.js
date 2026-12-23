@@ -124,17 +124,31 @@ export const totals = (quotes, { hass, config } = {}) => {
 
 // Sorts: card order, name, change (% of the day, highest first), position value (highest first). Unavailable
 // quotes always go last.
-export const SORTS = ["name", "change", "value"];
+// `change` and `gain`: highest first; their `_asc` twins: lowest first.
+export const SORTS = ["name", "gain", "gain_asc", "change", "change_asc", "value"];
+// The label of a sort: "Gain +" (highest first), "Gain −" (lowest first)... `tr` translates a key.
+export const sortLabel = (tr, by) => {
+  const base = by.replace(/_asc$/, "");
+  const text = tr(base === "gain" ? "gain" : `sort_${base}`);
+  return base === "gain" || base === "change" ? `${text} ${by === base ? "+" : "−"}` : text;
+};
 // `label`: what names a quote on the card (its symbol, or its company name), which the name sort follows.
 export const sortQuotes = (quotes, by, locale = "en", label = (q) => q.symbol || q.name) => {
   const list = [...quotes];
+  const asc = /_asc$/.test(by);
   const key = {
-    name: null,
     change: (q) => q.pct,
+    gain: (q) => q.gain,
     value: (q) => q.value,
-  }[by];
+  }[String(by).replace(/_asc$/, "")];
+  // A quote without the figure comes after the others, in both directions.
+  const none = asc ? Infinity : -Infinity;
   if (by === "name") list.sort((a, b) => String(label(a)).localeCompare(String(label(b)), locale));
-  else if (key) list.sort((a, b) => (key(b) ?? -Infinity) - (key(a) ?? -Infinity));
+  else if (key)
+    list.sort((a, b) => {
+      const [x, y] = [key(a) ?? none, key(b) ?? none];
+      return x === y ? 0 : asc ? x - y : y - x;
+    });
   return list.sort((a, b) => Number(!a.available) - Number(!b.available));
 };
 

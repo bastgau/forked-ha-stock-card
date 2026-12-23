@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, nf, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
 import { marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
-import { SORTS, marketOf, rateEntities, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
+import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
 
@@ -181,7 +181,7 @@ export class StockCard extends HTMLElement {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: el.dataset.entity }, bubbles: true, composed: true }));
   }
 
-  // The quotes, with their sparkline points, in the order picked (sort menu, else sort_by, else card order).
+  // The quotes, with their sparkline points, in the order picked (sort menu, else sort_by, else by name).
   _quotes() {
     const configs = quoteConfigs(this._hass, this._config);
     const hist = this._config.show_history !== false ? this._history(configs.map((c) => c.entity)) : null;
@@ -437,10 +437,10 @@ export class StockCard extends HTMLElement {
   }
 
   _sortMenu(quotes) {
-    const opts = SORTS.filter((k) => k !== "value" || quotes.some((q) => q.value !== null));
+    const opts = SORTS.filter((k) => (k === "value" ? quotes.some((q) => q.value !== null) : !k.startsWith("gain") || quotes.some((q) => (q.gain ?? null) !== null)));
     const by = opts.includes(this._sortUsed) ? this._sortUsed : "name";
     return `<select class="sort" data-ctl="sort" aria-label="${esc(this._t("sort_by"))}" title="${esc(this._t("sort_by"))}">${opts
-      .map((k) => `<option value="${k}"${k === by ? " selected" : ""}>${esc(this._t(`sort_${k}`))}</option>`)
+      .map((k) => `<option value="${k}"${k === by ? " selected" : ""}>${esc(sortLabel((key) => this._t(key), k))}</option>`)
       .join("")}</select>`;
   }
 

@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 import { LANG_OPTIONS, fmtLang, isIso, lang, t } from "./core.js";
 import { quoteConfigs } from "./quotes.js";
-import { SORTS, majorUnit, targetCurrency } from "./currency-conversion-portfolio.js";
+import { SORTS, majorUnit, sortLabel, targetCurrency } from "./currency-conversion-portfolio.js";
 import { PERIODS } from "./sparklines.js";
 import { STRINGS } from "./i18n/strings.js";
 
@@ -116,7 +116,7 @@ export class StockEditorBase extends HTMLElement {
             name: "history_period",
             selector: { select: { mode: "dropdown", options: Object.keys(PERIODS).map((value) => ({ value, label: tr(`period_${value}`) })) } },
           },
-          { name: "sort_by", selector: { select: { mode: "dropdown", options: SORTS.map((value) => ({ value, label: tr(`sort_${value}`) })) } } },
+          { name: "sort_by", selector: { select: { mode: "dropdown", options: SORTS.map((value) => ({ value, label: sortLabel(tr, value) })) } } },
           {
             name: "change_display",
             selector: {

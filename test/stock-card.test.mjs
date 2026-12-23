@@ -495,7 +495,8 @@ test("the name sort follows the displayed label; the card order is no longer a s
   const order = (cfg) => [...make(StockCard, states, { entities: ["sensor.yahoofinance_msft", "sensor.yahoofinance_aapl"], ...cfg })._render().matchAll(/<div class="sym">([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(order({}), ["AAPL", "MSFT"], "sorted by name by default");
   assert.deepEqual(order({ show_symbol: false }), ["Apple", "MSFT"]);
-  const menu = make(StockCard, states, { entities: ["sensor.yahoofinance_aapl"] })._render();
+  const menu = make(StockCard, states, { entities: ["sensor.yahoofinance_aapl", "sensor.yahoofinance_msft"] })._render();
+  assert.match(menu, /<option value="name" selected/);
   assert.doesNotMatch(menu, /<option value="none"/);
 });
 
@@ -507,4 +508,23 @@ test("a position shows its gain against the purchase price, in value and percent
   const html = make(StockCard, base(), { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 250 }] })._render();
   assert.match(html, /<span class="gain down">/);
   assert.match(make(StockCard, base(), { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 150 }] })._render(), /<span class="gain up">/);
+});
+
+test("sorting by gain and by change, in both directions; quotes without the figure last", () => {
+  const qs = [
+    { symbol: "A", pct: 1, gain: -50, available: true },
+    { symbol: "N", pct: null, gain: null, available: true },
+    { symbol: "M", pct: null, gain: null, available: true },
+    { symbol: "B", pct: -2, gain: 200, available: true },
+    { symbol: "C", pct: 3, gain: 10, available: true },
+  ];
+  const by = (k) => plain(sortQuotes(qs, k).map((q) => q.symbol)).join("");
+  assert.equal(by("gain"), "BCANM");
+  assert.equal(by("gain_asc"), "ACBNM");
+  assert.equal(by("change"), "CABNM");
+  assert.equal(by("change_asc"), "BACNM");
+  const menu = (item, cfg) => [...make(StockCard, base(), { entities: [item, "sensor.yahoofinance_msft"], ...cfg })._render().matchAll(/<option value="([^"]+)"[^>]*>([^<]+)</g)].map((m) => `${m[1]}:${m[2]}`);
+  const held = { entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 150 };
+  assert.deepEqual(menu(held, {}), ["name:Name", "gain:Gain +", "gain_asc:Gain −", "change:Change +", "change_asc:Change −", "value:Position value"]);
+  assert.deepEqual(menu("sensor.yahoofinance_aapl", {}), ["name:Name", "change:Change +", "change_asc:Change −"], "no position: no gain sort");
 });
