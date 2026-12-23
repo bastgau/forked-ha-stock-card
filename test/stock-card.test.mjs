@@ -435,3 +435,21 @@ test("name_replace strips words from the automatic name only", () => {
   assert.equal(quoteOf(hass, { ...c, name: "Mon nom" }).name, "Mon nom");
   assert.equal(quoteOf(hass, { ...c, name_replace: [{ from: "Stock", to: "ETF" }] }).name, "ETF Lyxor MSCI World Price");
 });
+
+test("label: change from the previous close, position from quantity and initial investment", () => {
+  const { states, entities } = mqttStock("a");
+  Object.values(states).forEach((s) => Object.assign(s.attributes, { previous_close: 41.55, regular_market_change: -13.38, quantity: 140, initial_investment: 3442.18 }));
+  const hass = { states, entities, language: "en" };
+  const [c] = quoteConfigs(hass, { label: "finance" });
+  const q = quoteOf(hass, c);
+  assert.ok(Math.abs(q.change - -0.1) < 1e-9);
+  assert.ok(Math.abs(q.pct - (-100 * 0.1) / 41.55) < 1e-9);
+  assert.equal(q.qty, 140);
+  assert.ok(Math.abs(q.cost - 3442.18 / 140) < 1e-9);
+  assert.ok(Math.abs(q.value - 140 * 41.45) < 1e-9);
+  const own = quoteOf(hass, { ...c, quantity: 10, purchase_price: 30 });
+  assert.equal(own.qty, 10);
+  assert.equal(own.cost, 30);
+  // an explicit entity is left alone: no automatic position
+  assert.equal(quoteOf(hass, { entity: c.entity }).qty, null);
+});

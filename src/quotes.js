@@ -58,12 +58,9 @@ export const cleanName = (name, replace) => {
 // else the sensors of `label`, else every Yahoo Finance sensor. Duplicates are kept once.
 // `name_replace` is handed to each quote for its automatic name.
 export const quoteConfigs = (hass, config) => {
-  const list =
-    Array.isArray(config.entities) && config.entities.length
-      ? config.entities
-      : config.label
-        ? labelledEntities(hass, config.label)
-        : yahooEntities(hass);
+  const own = Array.isArray(config.entities) && config.entities.length;
+  const fromLabel = !own && !!config.label;
+  const list = own ? config.entities : fromLabel ? labelledEntities(hass, config.label) : yahooEntities(hass);
   const seen = new Set();
   const out = [];
   for (const item of list) {
@@ -71,6 +68,7 @@ export const quoteConfigs = (hass, config) => {
     if (!c?.entity || seen.has(c.entity)) continue;
     seen.add(c.entity);
     if (config.name_replace) c.name_replace = config.name_replace;
+    if (fromLabel) c.from_label = true;
     out.push(c);
   }
   return out;
@@ -93,6 +91,12 @@ export const quoteOf = (hass, c, hist) => {
   // Previous close known: the change follows the live price (the state may be newer than the change attributes).
   if (prev && price !== null && change === null) change = price - prev;
   if (change !== null && pct === null && price !== null && price - change) pct = (100 * change) / (price - change);
+  // A labelled sensor (a script's own attributes): the change follows the live price and the previous close, and the
+  // position comes from its quantity and initial investment, unless the configuration gives them.
+  if (c.from_label && prev && price !== null) {
+    change = price - prev;
+    pct = (100 * change) / prev;
+  }
   // No change of the day: the change over the sparkline's period, from its first point.
   let periodic = false;
   if (change === null && price !== null && hist?.length) {
@@ -103,8 +107,10 @@ export const quoteOf = (hass, c, hist) => {
   }
   const symbol = a.symbol || (yahoo ? c.entity.replace(/^sensor\.yahoofinance_/, "").toUpperCase() : "");
   const name = c.name || cleanName(a.shortName || a.longName || a.friendly_name, c.name_replace) || symbol || c.entity;
-  const qty = num(c.quantity);
-  const cost = num(c.purchase_price);
+  const heldQty = c.from_label ? num(a.quantity) : null;
+  const qty = num(c.quantity) ?? heldQty;
+  const invested = c.from_label && heldQty ? num(a.initial_investment) : null;
+  const cost = num(c.purchase_price) ?? (invested !== null ? invested / heldQty : null);
   return {
     id: c.entity,
     yahoo,

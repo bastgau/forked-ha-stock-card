@@ -154,7 +154,7 @@ zoom: true
 | Option | Card | Default | Description |
 |---|---|---|---|
 | `entities` | both | Every Yahoo Finance sensor | Quotes to show, in this order: entity ids, or objects with `entity` and optional `name`, `quantity` and `purchase_price` |
-| `label` | both | — | Home Assistant label (id or name): lists its sensors, one price sensor per device (e.g. MQTT sensors), when `entities` is not set. YAML-only |
+| `label` | both | — | Home Assistant label (id or name): lists its sensors, one price sensor per device (e.g. MQTT sensors), when `entities` is not set. For these sensors the change is `price − previous_close` and the position comes from the `quantity` and `initial_investment` attributes (the portfolio fills itself); `entities[].quantity` / `purchase_price` override them. YAML-only |
 | `name_replace` | both | — | Words removed from the automatic names; an item is a string (removed) or `{from, to}`. Case-sensitive. YAML-only |
 | `entities[].name` | both | Company name | Name shown under the symbol (Yahoo Finance: `shortName`, else `longName`, else the friendly name) |
 | `entities[].quantity` | both | — | Shares (or units) held: shows the position value and adds it to the portfolio total |
