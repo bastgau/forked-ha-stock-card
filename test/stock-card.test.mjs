@@ -498,3 +498,13 @@ test("the name sort follows the displayed label; the card order is no longer a s
   const menu = make(StockCard, states, { entities: ["sensor.yahoofinance_aapl"] })._render();
   assert.doesNotMatch(menu, /<option value="none"/);
 });
+
+test("a position shows its gain against the purchase price, in value and percent", () => {
+  const q = quoteOf(hassOf(base()), { entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 150 });
+  assert.equal(q.gain, 150);
+  assert.ok(Math.abs(q.gainPct - 100 * (50 / 150)) < 1e-9);
+  assert.equal(quoteOf(hassOf(base()), { entity: "sensor.yahoofinance_aapl", quantity: 3 }).gain, null);
+  const html = make(StockCard, base(), { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 250 }] })._render();
+  assert.match(html, /<span class="gain down">/);
+  assert.match(make(StockCard, base(), { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 150 }] })._render(), /<span class="gain up">/);
+});

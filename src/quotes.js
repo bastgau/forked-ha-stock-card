@@ -155,5 +155,8 @@ export const quoteOf = (hass, c, hist) => {
     qty,
     cost,
     value: qty !== null && price !== null ? qty * price : null,
+    // The gain of the position against its purchase price, in value and in percent.
+    gain: qty !== null && cost !== null && price !== null ? qty * (price - cost) : null,
+    gainPct: qty !== null && cost && price !== null ? (100 * (price - cost)) / cost : null,
   };
 };

@@ -418,13 +418,19 @@ export class StockCard extends HTMLElement {
     const label = this._label(q);
     const sub = [];
     if (c.show_name !== false && label !== q.name) sub.push(q.name);
-    if (q.qty !== null) sub.push(`×${fmtNumber(q.qty, this._loc())}${q.value !== null ? ` · ${fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })}` : ""}`);
-    if (!q.available) sub.push(this._t("unavailable"));
+    const subHtml = sub.map(esc);
+    if (q.qty !== null) subHtml.push(esc(`×${fmtNumber(q.qty, this._loc())}${q.value !== null ? ` · ${fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })}` : ""}`));
+    // The gain of the position, in the colour of its sign.
+    if (q.gain !== null) {
+      const text = `${fmtMoney(q.gain, q.unit, this._loc(), { decimals: c.decimals, sign: true })} (${fmtPct(q.gainPct, this._loc())})`;
+      subHtml.push(`<span class="gain ${trend(q.gain)}">${esc(text)}</span>`);
+    }
+    if (!q.available) subHtml.push(esc(this._t("unavailable")));
     const cls = trend(q.change ?? q.pct);
     return `<div class="row clickable${q.available ? "" : " na"}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(q.id)}" aria-label="${esc(
       `${label} ${this._price(q)} ${this._change(q)}`,
     )}">
-      <div class="who"><div class="sym">${esc(label)}</div>${sub.length ? `<div class="nm">${esc(sub.join(" · "))}</div>` : ""}</div>
+      <div class="who"><div class="sym">${esc(label)}</div>${subHtml.length ? `<div class="nm">${subHtml.join(" · ")}</div>` : ""}</div>
       ${showSpark ? this._spark(q) || `<span class="spark"></span>` : ""}
       <div class="px"><div class="price${this._tick(q.id)}">${esc(this._price(q))}</div><div class="chg ${cls}">${esc(this._change(q))}</div></div>
     </div>`;

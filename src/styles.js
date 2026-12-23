@@ -158,6 +158,7 @@ export const FULL_STYLE = `
   .row:hover { background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
   .row .who { min-width: 0; }
   .row .sym { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .nm .gain { color: var(--c); }
   .row .nm { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .spark { width: 72px; height: 28px; display: block; }
   .row .px { text-align: right; min-width: 0; }
