@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------
-import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, nf, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
+import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
 import { dayOf, exchangesOf, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
@@ -462,12 +462,9 @@ export class StockCard extends HTMLElement {
     const sub = [];
     if (c.show_name !== false && label !== q.name) sub.push(q.name);
     const subHtml = sub.map(esc);
-    if (q.qty !== null) subHtml.push(esc(`×${fmtNumber(q.qty, this._loc())}${q.value !== null ? ` · ${fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })}` : ""}`));
-    // The gain of the position, in the colour of its sign, without decimals as in the total.
-    if (q.gain !== null) {
-      const text = `${fmtMoney(q.gain, q.unit, this._loc(), { decimals: 0, sign: true })} (${fmtPct(q.gainPct, this._loc())})`;
-      subHtml.push(`<span class="gain ${trend(q.gain)}">${esc(text)}</span>`);
-    }
+    if (q.value !== null) subHtml.push(esc(fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })));
+    // The gain of the position in percent, in the colour of its sign (its amount is in the total only).
+    if ((q.gainPct ?? null) !== null) subHtml.push(`<span class="gain ${trend(q.gain)}">${esc(fmtPct(q.gainPct, this._loc()))}</span>`);
     if (!q.available) subHtml.push(esc(this._t("unavailable")));
     const cls = this._trend(q);
     return `<div class="row clickable${q.available ? "" : " na"}${q.stale ? " stale" : ""}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(q.id)}" aria-label="${esc(
@@ -506,7 +503,6 @@ export class StockCard extends HTMLElement {
   }
 }
 
-export const fmtNumber = (v, locale) => nf(locale, { maximumFractionDigits: 4 }).format(v);
 
 // A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
 export const inDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));

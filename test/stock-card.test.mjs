@@ -594,12 +594,13 @@ test("a configured entity that does not exist says so", () => {
   assert.match(make(StockCard, base(), { entities: ["sensor.gone"] })._render(), /<div class="nm">Entity not found|<div class="nm">Unknown entity/);
 });
 
-test("gains and losses have no decimals, in a position and in the total; prices and values keep theirs", () => {
+test("a position shows its value and gain in percent, the total its gain without decimals; prices and values keep theirs", () => {
   const el = make(StockCard, base(), { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 3, purchase_price: 150.15 }], decimals: 2 });
   const quotes = el._quotes();
   const row = el._row(quotes[0]);
-  assert.match(row, /<span class="gain up">\+\$150 \(\+33\.20%\)</);
-  assert.match(row, /×3 · \$600\.00/);
+  assert.match(row, /<span class="gain up">\+33\.20%</);
+  assert.doesNotMatch(row, /×|\+\$150/, "neither the quantity nor the amount of the gain");
+  assert.match(row, /<div class="nm">[^×]*\$600\.00 · <span class="gain/);
   assert.match(row, /\$200\.00/);
   const total = el._total(el._totals(quotes));
   assert.match(total, />\+\$6 \(\+1\.01%\)/);
