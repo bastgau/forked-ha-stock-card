@@ -2,7 +2,7 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
-import { dayOf, exchangesOf, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
+import { dayOf, exchangesOf, lastUpdate, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_LONG_STYLE, BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
@@ -69,6 +69,7 @@ export class StockCard extends HTMLElement {
     if (config.name_replace !== undefined && !Array.isArray(config.name_replace)) throw new Error("name_replace must be a list");
     if (config.initial_investment !== undefined && !["string", "number"].includes(typeof config.initial_investment))
       throw new Error("initial_investment must be a sensor or an amount");
+    if (config.last_update !== undefined && typeof config.last_update !== "string") throw new Error("last_update must be a sensor");
     if (config.exchange_rates !== undefined && (typeof config.exchange_rates !== "object" || Array.isArray(config.exchange_rates)))
       throw new Error("exchange_rates must be a mapping of currencies to rates");
     this._config = config;
@@ -106,6 +107,8 @@ export class StockCard extends HTMLElement {
     for (const id of marketEntities(this._config)) sig.push(h.states[id]);
     // The sensor of `initial_investment`.
     sig.push(h.states[this._config.initial_investment]);
+    // The sensor of `last_update`.
+    sig.push(h.states[this._config.last_update]);
     // The exchange rates of a total converted to `currency`.
     for (const id of rateEntities(h, this._config)) sig.push(h.states[id]);
     return sig;
@@ -287,13 +290,14 @@ export class StockCard extends HTMLElement {
     const inTotal = c.show_total !== false && tots.length === 1 && tots[0].pct !== null;
     const chipText = market ? esc(this._t(`market_${market.state}`)) : dayPct === null || inTotal ? "" : esc(fmtPct(dayPct, this._loc()));
     const chipEntity = market ? ` clickable" role="button" tabindex="0" data-entity="${esc(market.id)}"` : '"';
-    // No pill above the line of the exchanges: it tells more, and the day's move is in the total.
+    // Not above the line of the exchanges, which tells more, the day's move being in the total: a neutral pill then gives
+    // the time of the last update.
     const exchanges = this._exchanges(quotes);
     const title = esc(c.title || this._t("title_default"));
     const logo = `<a class="logo ${status}" href="${esc(this._logoUrl())}" target="_blank" rel="noopener noreferrer" title="${title}" aria-label="${title}">${svgIcon(ICONS[status] || ICONS.flat)}${yahoo ? `<img class="brand" src="${IMG_YAHOO}" alt="Yahoo Finance">` : ""}</a>`;
     const chip = chipText && !exchanges
       ? `<span class="chip ${status}${chipEntity} title="${chipText}" aria-label="${chipText}"><span class="dot"></span><span class="chip-label">${chipText}</span></span>`
-      : "";
+      : this._updated(quotes);
     const subText = `<div class="sub" title="${esc(sub.join(" · "))}">${esc(sub.join(" · "))}</div>`;
     if (c.illustration === false)
       return `
@@ -361,6 +365,16 @@ export class StockCard extends HTMLElement {
 
   _price(q) {
     return fmtMoney(q.price, q.unit, this._loc(), { decimals: this._config.decimals });
+  }
+
+  // The neutral pill of the header: when the quotes were last updated. Its tooltip uses Home Assistant's own words.
+  _updated(quotes) {
+    const { last_update: id } = this._config;
+    const text = esc(lastUpdate(this._hass, this._config, quotes, this._loc()));
+    if (!text) return "";
+    const words = esc(this._hass.localize?.("ui.dialogs.more_info_control.last_updated") || "");
+    const label = words ? `${words}: ${text}` : text;
+    return `<span class="chip idle updated${id ? ` clickable" role="button" tabindex="0" data-entity="${esc(id)}"` : '"'} title="${label}" aria-label="${label}">${svgIcon(ICONS.clock)}<span class="chip-label">${text}</span></span>`;
   }
 
   // Under the header: the exchanges of the quotes, each open (green), before or after hours (orange) or closed (grey).

@@ -37,6 +37,7 @@ export const BASE_STYLE = `
   .header .chip { line-height: 16px; box-sizing: border-box; }
   .header .chip.idle, .header .chip.flat, .header .chip.closed { color: var(--primary-text-color); }
   .chip-label { white-space: nowrap; }
+  .chip.updated .icon { width: 12px; height: 12px; }
   /* The exchanges of the quotes: a full dot when open, a hollow one when closed. */
   .exchanges { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 12px; line-height: 16px; }
   .exchange { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--primary-text-color); }

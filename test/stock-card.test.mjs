@@ -691,3 +691,23 @@ test("the drawing is longer on a wide full card, with more candles, at the same 
   assert.doesNotMatch(full, /\.banner \{ height/);
   assert.doesNotMatch(mini, /\.st-scene \{ width/);
 });
+
+test("a neutral pill gives the last update, where no other pill is shown", () => {
+  const states = base();
+  states["sensor.yahoofinance_aapl"].last_updated = "2026-12-24T12:45:53.1+00:00";
+  states["sensor.yahoofinance_msft"].last_updated = "2026-12-24T07:15:45+00:00";
+  states["sensor.last"] = { state: "2026-12-23 22:00:03", attributes: {} };
+  const own = { entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 1 }, "sensor.yahoofinance_msft"], show_market_state: false };
+  const pill = (Cls, config, all = states) => {
+    const el = make(Cls, all, config);
+    el._hass.config = { time_zone: "Europe/Paris" };
+    return (/<span class="chip [^>]*>/.exec(el._render()) || [""])[0].replace(/\u202f/g, " ");
+  };
+  for (const Cls of [StockCard, StockMiniCard]) {
+    assert.match(pill(Cls, own), /class="chip idle updated" title="Dec 24, 1:45 PM"/, "the latest one, in Home Assistant's time zone");
+    assert.match(pill(Cls, { ...own, last_update: "sensor.last" }), /updated clickable"[^>]*data-entity="sensor\.last" title="Dec 23, 10:00 PM"/, "a local time is kept as is");
+  }
+  assert.equal(pill(StockCard, { ...own, last_update: "sensor.none" }), "", "unknown: no pill");
+  assert.doesNotMatch(pill(StockCard, { ...own, show_market_state: true }), /updated/, "the state of the market keeps its pill");
+  assert.throws(() => new StockCard().setConfig({ last_update: 3 }), /last_update/);
+});

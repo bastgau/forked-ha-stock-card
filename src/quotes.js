@@ -121,6 +121,19 @@ export const sessionOf = (hass, time) => {
   return Number.isNaN(date.getTime()) ? null : dayOf(hass, date);
 };
 
+// When the quotes were last updated ("Dec 24, 1:45 PM"): the sensor of `last_update`, else the latest update of their own
+// sensors. A time without an offset is in Home Assistant's time zone. Empty when unknown.
+export const lastUpdate = (hass, config, quotes, locale) => {
+  const own = quotes.map((q) => hass.states[q.id]?.last_updated).filter(Boolean).map((v) => new Date(v).getTime()).filter((v) => !Number.isNaN(v));
+  const text = config.last_update ? String(hass.states[config.last_update]?.state ?? "").trim().replace(" ", "T") : own.length ? new Date(Math.max(...own)).toISOString() : "";
+  const local = /^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(text);
+  if (!local && !/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/.test(text)) return "";
+  const date = new Date(local ? `${text}Z` : text);
+  if (Number.isNaN(date.getTime())) return "";
+  const zone = local ? "UTC" : hass.config?.time_zone;
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", ...(zone ? { timeZone: zone } : {}) }).format(date);
+};
+
 // The day's figures are those of the latest session among the quotes: the quotes last traded on an earlier day (their
 // market has not opened since: not yet, or a holiday) are marked `stale`, shown in grey and left out. Returns that
 // session, or null when a quote gives a change without a date (it is then today's).
