@@ -606,3 +606,35 @@ test("gains and losses have no decimals, in a position and in the total; prices 
   assert.match(total, /<\/span> \+\$150 \(\+33\.20%\)/);
   assert.match(total, /<div class="v">\$600\.00</);
 });
+
+test("initial_investment: the gain of the total from what the whole portfolio cost", () => {
+  const states = { ...base(), "sensor.invested": { entity_id: "sensor.invested", state: "400", attributes: {} } };
+  const cfg = (initial_investment) => ({ entities: [{ entity: "sensor.yahoofinance_aapl", quantity: 3 }], initial_investment });
+  const el = make(StockCard, states, cfg("sensor.invested"));
+  const quotes = el._quotes();
+  const [tot] = el._totals(quotes);
+  assert.equal(tot.gain, 200);
+  assert.equal(tot.gainPct, 50);
+  assert.match(el._total([tot]), /<\/span> \+\$200 \(\+50\.00%\)/);
+  assert.doesNotMatch(el._row(quotes[0]), /class="gain/, "nothing on the position itself");
+  assert.ok(el._signature().includes(states["sensor.invested"]));
+  assert.equal(make(StockCard, states, cfg(500))._totals(quotes)[0].gain, 100, "an amount");
+  assert.equal(make(StockCard, states, cfg("sensor.gone"))._totals(quotes)[0].gain, null, "a sensor that does not exist");
+  // two currencies: no single total to compare it with
+  const two = make(StockCard, states, { ...cfg("sensor.invested"), entities: [...cfg().entities, { entity: "sensor.btc", quantity: 1 }] });
+  assert.deepEqual(plain(two._totals(two._quotes()).map((x) => x.gain)), [null, null]);
+  assert.throws(() => new StockCard().setConfig({ initial_investment: [1] }), /initial_investment/);
+});
+
+test("crypto template sensors: change since the last close, position and total without any purchase price", () => {
+  const coin = (name, symbol, price, prev, quantity) => ({ state: String(price), attributes: { friendly_name: `Crypto ${name} Price`, symbol, quantity, previous_close: prev, close_date: "2026-12-24", unit_of_measurement: "EUR" } });
+  const states = { "sensor.crypto_bitcoin_price": coin("Bitcoin", "BTC", 45000, 44000, 0.5), "sensor.crypto_cardano_price": coin("Cardano", "ADA", 0.1223, null, 1000) };
+  const el = labelled(states, { name_replace: ["Crypto ", " Price"], show_symbol: false, initial_investment: 20000 });
+  const quotes = el._quotes();
+  assert.deepEqual(plain(quotes.map((q) => [q.name, q.change, q.stale])), [["Bitcoin", 1000, false], ["Cardano", null, false]]);
+  const [tot] = el._totals(quotes);
+  assert.equal(tot.change, 500);
+  assert.ok(Math.abs(tot.gain - 2622.3) < 1e-6);
+  assert.match(el._row(quotes[1]), /€0\.1223/);
+  assert.match(el._total([tot]), />today</);
+});

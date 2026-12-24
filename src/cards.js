@@ -67,6 +67,8 @@ export class StockCard extends HTMLElement {
     if (config.market_states !== undefined && (typeof config.market_states !== "object" || Array.isArray(config.market_states)))
       throw new Error("market_states must be a mapping of exchanges to sensors");
     if (config.name_replace !== undefined && !Array.isArray(config.name_replace)) throw new Error("name_replace must be a list");
+    if (config.initial_investment !== undefined && !["string", "number"].includes(typeof config.initial_investment))
+      throw new Error("initial_investment must be a sensor or an amount");
     if (config.exchange_rates !== undefined && (typeof config.exchange_rates !== "object" || Array.isArray(config.exchange_rates)))
       throw new Error("exchange_rates must be a mapping of currencies to rates");
     this._config = config;
@@ -102,6 +104,8 @@ export class StockCard extends HTMLElement {
     for (const c of quoteConfigs(h, this._config)) sig.push(h.states[c.entity]);
     // The exchange state sensors of `market_states`.
     for (const id of marketEntities(this._config)) sig.push(h.states[id]);
+    // The sensor of `initial_investment`.
+    sig.push(h.states[this._config.initial_investment]);
     // The exchange rates of a total converted to `currency`.
     for (const id of rateEntities(h, this._config)) sig.push(h.states[id]);
     return sig;
@@ -404,10 +408,19 @@ export class StockCard extends HTMLElement {
   }
 
   _totals(quotes) {
-    return totals(
+    const tots = totals(
       quotes.filter((q) => !q.missing),
       { hass: this._hass, config: this._config },
     );
+    // `initial_investment` (a sensor or an amount, in the total's currency): what the whole portfolio cost, for the gain
+    // of the total when the purchase price of each position is not known. Several totals cannot share it.
+    const own = this._config.initial_investment;
+    const cost = num(typeof own === "string" && own.includes(".") && !Number.isFinite(Number(own)) ? this._hass.states[own]?.state : own);
+    if (tots.length === 1 && cost) {
+      tots[0].gain = tots[0].value - cost;
+      tots[0].gainPct = (100 * tots[0].gain) / cost;
+    }
+    return tots;
   }
 
   // What names a quote: its symbol, or its company name with `show_symbol: false`.
