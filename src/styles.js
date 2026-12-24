@@ -40,7 +40,7 @@ export const BASE_STYLE = `
   /* The exchanges of the quotes: a full dot when open, a hollow one when closed. */
   .exchanges { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 12px; line-height: 16px; }
   .exchange { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--primary-text-color); }
-  .exchange .dot { width: 8px; height: 8px; box-sizing: border-box; }
+  .exchange .dot { width: 8px; height: 8px; box-sizing: border-box; position: relative; top: -2px; }
   .exchange.mid { --c: var(--st-warn); }
   .exchange.closed { color: var(--secondary-text-color); }
   .exchange.closed .dot { background: transparent; border: 1.5px solid var(--c); }
