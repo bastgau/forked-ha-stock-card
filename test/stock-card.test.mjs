@@ -685,13 +685,13 @@ test("the drawing is longer on a wide full card, with more candles, at the same 
   assert.ok(candles(full).every((x, i, all) => !i || x === all[i - 1] + 10), "evenly spaced");
   assert.match(full, /viewBox="-40 0 240 80"/);
   assert.match(mini, /viewBox="0 0 200 80"/);
-  const steps = [...full.matchAll(/min-width: (\d+)px\) \{ \.st-scene \{ width: (\d+)px; \} \.htext \{ right: (\d+)px/g)].map((m) => m.slice(1).map(Number));
+  const steps = [...full.matchAll(/min-width: (\d+)px\) \{ \.st-scene \{ width: calc\((\d+)px - var\(--st-cut, 0px\)\); \} \.htext \{ right: calc\((\d+)px - var\(--st-cut, 0px\)\)/g)].map((m) => m.slice(1).map(Number));
   assert.deepEqual(plain(steps.map(([, w]) => w)), [80, 100, 120, 130, 140, 160, 200, 240]);
   for (const [card, w, right] of steps) {
     assert.equal(right, w + 6);
     if (card >= 360) assert.ok(card - w >= 240, "room for the title and the pill of the last update on one row");
   }
-  assert.ok(full.indexOf(".st-scene { width: 80px") > full.indexOf(".banner { position: relative"), "after the base size");
+  assert.ok(full.indexOf(".st-scene { width: calc(80px") > full.indexOf(".banner { position: relative"), "after the base size");
   assert.doesNotMatch(full, /\.banner \{ height/);
   assert.doesNotMatch(mini, /\.st-scene \{ width/);
 });
@@ -712,6 +712,10 @@ test("a neutral pill gives the last update, where no other pill is shown", () =>
     assert.match(pill(Cls, { ...own, last_update: "sensor.last" }), /updated clickable"[^>]*data-entity="sensor\.last" title="Dec 23, 10:00 PM"/, "a local time is kept as is");
   }
   assert.equal(pill(StockCard, { ...own, last_update: "sensor.none" }), "", "unknown: no pill");
+  states["sensor.balance"] = { state: "58383.26", last_updated: "2026-12-24T14:02:15+00:00", attributes: {} };
+  assert.match(pill(StockCard, { ...own, last_update: "sensor.balance" }), /title="Dec 24, 3:02 PM"/, "a sensor that holds no time: when it was updated");
+  states["sensor.balance"].state = "unavailable";
+  assert.equal(pill(StockCard, { ...own, last_update: "sensor.balance" }), "");
   assert.doesNotMatch(pill(StockCard, { ...own, show_market_state: true }), /updated/, "the state of the market keeps its pill");
   assert.throws(() => new StockCard().setConfig({ last_update: 3 }), /last_update/);
 });

@@ -16,6 +16,9 @@ export const PILL_GROUND_PX = 10;
 export const PILL_GAP_PX = 8;
 // The last update stands further from the title (its margin in BASE_STYLE).
 export const PILL_UPDATED_PX = 10;
+// The long drawing gives up its candles, one by one (10 px each), for the pill to stay on the title row; not under 50 px.
+export const SCENE_STEP_PX = 10;
+export const SCENE_MIN_PX = 50;
 
 export class StockCard extends HTMLElement {
   constructor() {
@@ -146,17 +149,27 @@ export class StockCard extends HTMLElement {
       const chips = row ? [...row.children].filter((n) => n.classList.contains("chip")) : [];
       if (!name?.getBoundingClientRect || !chips.length) continue;
       t.classList.remove("pill-below", "pill-dot", "pill-high");
+      const banner = t.closest(".banner");
+      banner?.style?.removeProperty("--st-cut");
       // The title's whole width (scrollWidth is rounded: 1 px more, so that a title that fits is never cut).
       const updated = chips.some((c) => c.classList.contains("updated"));
       const start = name.scrollWidth + 1 + (updated ? PILL_UPDATED_PX : 0);
       const need = chips.reduce((w, c) => w + PILL_GAP_PX + c.getBoundingClientRect().width, start);
-      if (need <= row.getBoundingClientRect().width + 0.5) {
+      let room = row.getBoundingClientRect().width + 0.5;
+      const scene = need > room ? banner?.querySelector?.(".st-long") : null;
+      if (scene) {
+        const cut = Math.ceil((need - room) / SCENE_STEP_PX) * SCENE_STEP_PX;
+        if (scene.getBoundingClientRect().width - cut >= SCENE_MIN_PX) {
+          banner.style.setProperty("--st-cut", `${cut}px`);
+          room += cut;
+        }
+      }
+      if (need <= room) {
         // Halfway down the title and the subtitle, unless the subtitle runs under it: then level with the title.
         if (updated && [...t.querySelectorAll(".sub")].some((n) => n.getBoundingClientRect().width > start)) t.classList.add("pill-high");
         continue;
       }
       t.classList.add("pill-below");
-      const banner = t.closest(".banner");
       if (!banner) continue;
       const box = banner.getBoundingClientRect();
       const ground = box.bottom - PILL_GROUND_PX;

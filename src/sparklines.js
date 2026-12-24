@@ -133,7 +133,7 @@ export function stSceneSvg(uid, { dir, tape, long = false }) {
         .join(""),
     )
     .join("");
-  return `<svg class="st-scene" viewBox="${long ? left : 0} 0 ${long ? width : 200} 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
+  return `<svg class="st-scene${long ? " st-long" : ""}" viewBox="${long ? left : 0} 0 ${long ? width : 200} 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
     <defs><clipPath id="st-tape-${uid}"><rect x="${left}" y="64" width="${width}" height="16"/></clipPath></defs>
     <g class="st-grid">${[14, 28, 42, 56].map((y) => `<line x1="${left + 6}" y1="${y}" x2="200" y2="${y}"/>`).join("")}</g>
     ${bars}

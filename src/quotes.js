@@ -121,11 +121,16 @@ export const sessionOf = (hass, time) => {
   return Number.isNaN(date.getTime()) ? null : dayOf(hass, date);
 };
 
-// When the quotes were last updated ("Dec 24, 1:45 PM"): the sensor of `last_update`, else the latest update of their own
-// sensors. A time without an offset is in Home Assistant's time zone. Empty when unknown.
+// When the quotes were last updated ("Dec 24, 1:45 PM"): the sensor of `last_update` (the time it holds, else the time
+// it was itself updated), else the latest update of their own sensors. A time without an offset is in Home Assistant's
+// time zone. Empty when unknown.
 export const lastUpdate = (hass, config, quotes, locale) => {
   const own = quotes.map((q) => hass.states[q.id]?.last_updated).filter(Boolean).map((v) => new Date(v).getTime()).filter((v) => !Number.isNaN(v));
-  const text = config.last_update ? String(hass.states[config.last_update]?.state ?? "").trim().replace(" ", "T") : own.length ? new Date(Math.max(...own)).toISOString() : "";
+  const ref = config.last_update ? hass.states[config.last_update] : null;
+  const held = String(ref?.state ?? "").trim();
+  const isTime = /^\d{4}-\d{2}-\d{2}[T ]\d/.test(held);
+  const known = held && held !== "unknown" && held !== "unavailable";
+  const text = config.last_update ? (isTime ? held.replace(" ", "T") : known ? String(ref.last_updated ?? "") : "") : own.length ? new Date(Math.max(...own)).toISOString() : "";
   const local = /^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(text);
   if (!local && !/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/.test(text)) return "";
   const date = new Date(local ? `${text}Z` : text);

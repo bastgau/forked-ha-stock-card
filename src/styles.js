@@ -139,15 +139,16 @@ export const BANNER_STYLE = `
 
 // Full card only, after BANNER_STYLE: the long screen, cut on its left, with more candles on a wider card. The text
 // stops 6 px before it, and keeps about 230 px: the icon, a short title and the pill of the last update on one row.
+// A longer title takes the room it lacks from the drawing (--st-cut, set by _fitPill).
 export const BANNER_LONG_STYLE = `
-  @container (min-width: 260px) { .st-scene { width: 80px; } .htext { right: 86px; } }
-  @container (min-width: 340px) { .st-scene { width: 100px; } .htext { right: 106px; } }
-  @container (min-width: 360px) { .st-scene { width: 120px; } .htext { right: 126px; } }
-  @container (min-width: 370px) { .st-scene { width: 130px; } .htext { right: 136px; } }
-  @container (min-width: 380px) { .st-scene { width: 140px; } .htext { right: 146px; } }
-  @container (min-width: 400px) { .st-scene { width: 160px; } .htext { right: 166px; } }
-  @container (min-width: 440px) { .st-scene { width: 200px; } .htext { right: 206px; } }
-  @container (min-width: 480px) { .st-scene { width: 240px; } .htext { right: 246px; } }
+  @container (min-width: 260px) { .st-scene { width: calc(80px - var(--st-cut, 0px)); } .htext { right: calc(86px - var(--st-cut, 0px)); } }
+  @container (min-width: 340px) { .st-scene { width: calc(100px - var(--st-cut, 0px)); } .htext { right: calc(106px - var(--st-cut, 0px)); } }
+  @container (min-width: 360px) { .st-scene { width: calc(120px - var(--st-cut, 0px)); } .htext { right: calc(126px - var(--st-cut, 0px)); } }
+  @container (min-width: 370px) { .st-scene { width: calc(130px - var(--st-cut, 0px)); } .htext { right: calc(136px - var(--st-cut, 0px)); } }
+  @container (min-width: 380px) { .st-scene { width: calc(140px - var(--st-cut, 0px)); } .htext { right: calc(146px - var(--st-cut, 0px)); } }
+  @container (min-width: 400px) { .st-scene { width: calc(160px - var(--st-cut, 0px)); } .htext { right: calc(166px - var(--st-cut, 0px)); } }
+  @container (min-width: 440px) { .st-scene { width: calc(200px - var(--st-cut, 0px)); } .htext { right: calc(206px - var(--st-cut, 0px)); } }
+  @container (min-width: 480px) { .st-scene { width: calc(240px - var(--st-cut, 0px)); } .htext { right: calc(246px - var(--st-cut, 0px)); } }
 `;
 
 // Appended last to every card style: with "reduce motion" set, nothing animates.

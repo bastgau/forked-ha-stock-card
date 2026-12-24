@@ -10,7 +10,7 @@ const SRC = source;
 
 // A title block (.titles > .trow > .name + .chip, then .sub) in a banner `bannerH` px high (null: a classic header),
 // whose boxes follow the classes _fitPill sets: the parts stacked and centred above the 10 px ground strip.
-function block({ rowW, titleW, chipW, nameH = 20, subH = 17, bannerH = 90, updated = false, subW = 100 }) {
+function block({ rowW, titleW, chipW, nameH = 20, subH = 17, bannerH = 90, updated = false, subW = 100, sceneW = 0 }) {
   const classes = new Set(["titles"]);
   const classList = {
     add: (...c) => {
@@ -33,9 +33,17 @@ function block({ rowW, titleW, chipW, nameH = 20, subH = 17, bannerH = 90, updat
   const sub = { getBoundingClientRect: () => layout().sub };
   const row = { children: [name, chip], querySelector: () => name, getBoundingClientRect: () => box(0, 20, rowW) };
   name.classList = { contains: () => false };
-  const banner = bannerH === null ? null : { getBoundingClientRect: () => box(0, bannerH) };
+  const vars = {};
+  const banner =
+    bannerH === null
+      ? null
+      : {
+          getBoundingClientRect: () => box(0, bannerH),
+          querySelector: () => (sceneW ? { getBoundingClientRect: () => box(0, 80, sceneW - parseFloat(vars["--st-cut"] || 0)) } : null),
+          style: { setProperty: (k, v) => (vars[k] = v), removeProperty: (k) => delete vars[k] },
+        };
   const titles = { classList, querySelector: () => row, querySelectorAll: () => [sub], closest: () => banner, getBoundingClientRect: () => row.getBoundingClientRect() };
-  return { titles, classes };
+  return { titles, classes, vars };
 }
 
 const fit = (b) => load("stock-card.js", ["StockCard"]).StockCard.prototype._fitPill.call({ shadowRoot: { querySelectorAll: () => [b.titles] } });
@@ -111,4 +119,18 @@ test("the last update: 10 px further from the title, and level with it when the 
   assert.match(at({ rowW: 178 }), /pill-below/);
   assert.equal(at({ rowW: 300, subW: 120 }), "pill-high");
   assert.equal(at({ rowW: 300, subW: 120, updated: false }), "", "the other pills stay on the title row");
+});
+
+test("a longer title takes the room it lacks from the long drawing, down to 50 px", () => {
+  const at = (o) => {
+    const b = block({ titleW: 118, chipW: 99, subW: 60, updated: true, ...o });
+    fit(b);
+    fit(b);
+    return [b.vars["--st-cut"], b.classes.has("pill-below")];
+  };
+  // need: 118 + 1 + 10 + 8 + 99 = 236
+  assert.deepEqual(at({ rowW: 240, sceneW: 130 }), [undefined, false]);
+  assert.deepEqual(at({ rowW: 175, sceneW: 130 }), ["70px", false]);
+  assert.deepEqual(at({ rowW: 145, sceneW: 130 }), [undefined, true], "too little would be left");
+  assert.deepEqual(at({ rowW: 175 }), [undefined, true], "the short drawing (mini card) keeps its size");
 });
