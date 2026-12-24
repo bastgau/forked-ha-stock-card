@@ -300,8 +300,10 @@ export class StockCard extends HTMLElement {
     // The day's move of the portfolio, else of the quotes on average: those of the latest session.
     const pcts = quotes.filter((q) => !q.stale && (q.pct ?? null) !== null).map((q) => q.pct);
     const dayTrend = tots.length === 1 && tots[0].pct !== null ? trend(tots[0].pct) : pcts.length ? trend(pcts.reduce((a, b) => a + b, 0)) : "idle";
-    // Status: the market closed, else the day's trend. It colours the icon, the strip and the scene.
-    const status = known?.state === "closed" ? "closed" : dayTrend === "idle" ? "flat" : dayTrend;
+    // Status: the trend of the latest session, kept once the market is closed. It colours the icon, the strip and the
+    // scene; a closed market only greys its own pill and stops the scene.
+    const status = dayTrend === "idle" ? "flat" : dayTrend;
+    const closed = known?.state === "closed";
     const sub = [`${n} ${tn(this._hass, c, "quotes_lc", n)}`];
     const yahoo = quotes.some((q) => q.yahoo);
     if (yahoo) sub.push("Yahoo Finance");
@@ -317,7 +319,7 @@ export class StockCard extends HTMLElement {
     const title = esc(c.title || this._t("title_default"));
     const logo = `<a class="logo ${status}" href="${esc(this._logoUrl())}" target="_blank" rel="noopener noreferrer" title="${title}" aria-label="${title}">${svgIcon(ICONS[status] || ICONS.flat)}${yahoo ? `<img class="brand" src="${IMG_YAHOO}" alt="Yahoo Finance">` : ""}</a>`;
     const chip = chipText && !exchanges
-      ? `<span class="chip ${status}${chipEntity} title="${chipText}" aria-label="${chipText}"><span class="dot"></span><span class="chip-label">${chipText}</span></span>`
+      ? `<span class="chip ${market?.state === "closed" ? "closed" : status}${chipEntity} title="${chipText}" aria-label="${chipText}"><span class="dot"></span><span class="chip-label">${chipText}</span></span>`
       : this._updated(quotes);
     const subText = `<div class="sub" title="${esc(sub.join(" · "))}">${esc(sub.join(" · "))}</div>`;
     if (c.illustration === false)
@@ -345,7 +347,7 @@ export class StockCard extends HTMLElement {
     const night = stIsNight(this._hass, c) ? " night" : "";
     const strip = status === "up" ? "g-tickup" : status === "down" ? "g-tickdown" : "g-tick";
     return `
-      <div class="banner st-${status} st-dir-${dir}${night}">
+      <div class="banner st-${closed ? "closed" : status} st-dir-${dir}${night}">
         ${scene}
         <div class="st-ground ${strip}" aria-hidden="true"></div>
         <div class="htext">

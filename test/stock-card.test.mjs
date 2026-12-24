@@ -338,8 +338,10 @@ test("illustrated header: status colours the icon and the strip, night follows t
   assert.match(down, /g-tickdown/);
   const closedStates = { ...states, "sensor.yahoofinance_aapl": yahoo("sensor.yahoofinance_aapl", 200, 2, { marketState: "CLOSED" }) };
   const closed = make(StockCard, closedStates, { entities: ["sensor.yahoofinance_aapl"] })._render();
-  assert.match(closed, /class="logo closed"/);
-  assert.match(closed, /g-tick"/);
+  assert.match(closed, /class="logo up"/, "the trend of the last session stays");
+  assert.match(closed, /g-tickup"/);
+  assert.match(closed, /class="banner st-closed /, "the picture stands still");
+  assert.match(closed, /class="chip closed /);
   assert.doesNotMatch(closed, /MARKET CLOSED/, "no market status in the picture");
   assert.match(closed, /<span class="chip-label">Market closed</);
   const night = make(StockCard, { ...states, "sun.sun": { state: "below_horizon", attributes: {} } }, { entities: ["sensor.yahoofinance_aapl"] });
@@ -727,4 +729,15 @@ test("no change pill beside a total, even while the day's change is not known: t
   assert.equal([...html.matchAll(/<span class="chip /g)].length, 1);
   assert.match(html, /<span class="chip idle updated"/);
   assert.match(el._header(quotes, []), /<span class="chip up"/, "no position: the pill of the change stays");
+});
+
+test("every exchange closed: the icon keeps the trend of the last session", () => {
+  const time = `${dayOf({}, new Date(Date.now() - 864e5))} 17:35:00`;
+  const icon = (price) => {
+    const quote = held("Paris", price, 100, time);
+    quote.attributes.exchange = "Euronext Paris";
+    const el = labelled({ "sensor.a_price": quote, "sensor.ex_paris": { state: "CLOSED", attributes: {} } }, { market_states: { paris: "sensor.ex_paris" }, show_market_state: true });
+    return /class="logo (\w+)"/.exec(el._render())[1];
+  };
+  assert.deepEqual([icon(103), icon(97), icon(100)], ["up", "down", "flat"]);
 });
