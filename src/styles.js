@@ -80,8 +80,9 @@ export const BASE_STYLE = `
   @keyframes tick1 { from { background: color-mix(in srgb, var(--f) 28%, transparent); } to { background: transparent; } }
 `;
 
-// The illustrated header ("banner"): 90 px on both cards (taller on a wide full card, see BANNER_WIDE_STYLE), the text on the sky at the left, the stock-exchange
-// screen at the right, the ticker strip edge to edge at the bottom. Day and night colours.
+// The illustrated header ("banner"): 90 px on both cards, the text on the sky at the left, the stock-exchange
+// screen at the right (longer on a wide full card, see BANNER_LONG_STYLE), the ticker strip
+// edge to edge at the bottom. Day and night colours.
 export const BANNER_STYLE = `
   .banner { position: relative; overflow: hidden; height: 90px; color: #1b2430;
             background: linear-gradient(90deg, #f8fafc 0%, #f3f6fa 45%, #edf2f8 100%); }
@@ -97,14 +98,14 @@ export const BANNER_STYLE = `
   .night .g-tickdown { background-color: #2a0e10; box-shadow: inset 0 2px 0 #b8383c; }
   .st-grid line { stroke: #dfe6ef; stroke-width: .6; } .night .st-grid line { stroke: #1e2a3c; }
   line.st-cu { stroke: #43a047; } line.st-cd { stroke: #e5484d; } rect.st-cu { fill: #43a047; } rect.st-cd { fill: #e5484d; }
-  .st-trend { fill: none; stroke: #2f80ed; stroke-width: 1.4; stroke-dasharray: 200; animation: st-trend 4s ease-out infinite; }
+  .st-trend { fill: none; stroke: #2f80ed; stroke-width: 1.4; stroke-dasharray: var(--st-trend, 200); animation: st-trend 4s ease-out infinite; }
   .st-dir-down .st-trend { stroke: #d68f00; }
   .st-tapebg { fill: #1f2329; } .night .st-tapebg { fill: #05070b; }
   .st-tape { font: 6.4px monospace; fill: #e6e9ee; animation: st-tape var(--st-dur, 12s) linear infinite; }
   .st-tu { fill: #43c463; } .st-td { fill: #ff6b6b; } .st-tf { fill: #aab2bd; }
   .st-closed .st-tape, .st-closed .st-trend { animation: none; }
   @keyframes st-tape { to { transform: translateX(var(--st-len, -240px)); } }
-  @keyframes st-trend { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }
+  @keyframes st-trend { from { stroke-dashoffset: var(--st-trend, 200); } to { stroke-dashoffset: 0; } }
   .htext { position: absolute; left: 12px; top: 6px; bottom: 16px; right: 126px; display: flex; align-items: center; gap: 10px; min-width: 0; }
   /* Title row: the title, then the status pill 8 px after it (in the icon's colour, see .trow); the subtitle under. */
   .htext .titles { flex: 1 1 auto; min-width: 0; justify-content: center; gap: 3px; }
@@ -129,12 +130,13 @@ export const BANNER_STYLE = `
   @container (max-width: 259px) { .st-scene { display: none; } .htext { right: 12px; } :host([mini]) .htext { right: 36px; } }
 `;
 
-// Full card only, after BANNER_STYLE, whose sizes it replaces.
-export const BANNER_WIDE_STYLE = `
-  /* A bigger drawing where the card is wide enough to keep room for the title: the screen fills the banner's height
-     above the strip, and takes 1.5 times that height in width (the text stops 6 px before it). */
-  @container (min-width: 340px) { .banner { height: 120px; } .st-scene { width: 275px; height: 110px; } .htext { right: 171px; } }
-  @container (min-width: 440px) { .banner { height: 150px; } .st-scene { width: 350px; height: 140px; } .htext { right: 216px; } }
+// Full card only, after BANNER_STYLE: the long screen, cut on its left to 120 px, and to more candles on a wider card.
+// The text stops 6 px before it.
+export const BANNER_LONG_STYLE = `
+  .st-scene { width: 120px; }
+  @container (min-width: 340px) { .st-scene { width: 160px; } .htext { right: 166px; } }
+  @container (min-width: 400px) { .st-scene { width: 200px; } .htext { right: 206px; } }
+  @container (min-width: 460px) { .st-scene { width: 240px; } .htext { right: 246px; } }
 `;
 
 // Appended last to every card style: with "reduce motion" set, nothing animates.

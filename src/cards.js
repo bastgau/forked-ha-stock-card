@@ -5,7 +5,7 @@ import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, mo
 import { dayOf, exchangesOf, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
-import { BANNER_STYLE, BANNER_WIDE_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
+import { BANNER_LONG_STYLE, BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
 
 // Instance counter: unique SVG ids for each card on a page.
 export let stUid = 0;
@@ -267,7 +267,8 @@ export class StockCard extends HTMLElement {
     return /^https?:\/\//i.test(url || "") ? url : YAHOO_SITE;
   }
 
-  _header(quotes, tots) {
+  // `long`: the drawing with more candles, for the full card.
+  _header(quotes, tots, long = false) {
     const c = this._config;
     const n = quotes.length;
     const known = marketOf(quotes);
@@ -315,7 +316,7 @@ export class StockCard extends HTMLElement {
         return [label, v.replace(/\s/g, ""), this._trend(q)];
       });
     const dir = dayTrend === "down" ? "down" : "up";
-    const scene = stSceneSvg(this._uid, { dir, tape });
+    const scene = stSceneSvg(this._uid, { dir, tape, long });
     const night = stIsNight(this._hass, c) ? " night" : "";
     const strip = status === "up" ? "g-tickup" : status === "down" ? "g-tickdown" : "g-tick";
     return `
@@ -491,9 +492,9 @@ export class StockCard extends HTMLElement {
     const quotes = this._quotes();
     if (!quotes.length) return this._error("no_entities");
     const tots = this._totals(quotes);
-    return `<style>${BASE_STYLE}${FULL_STYLE}${this._bannerStyle()}${this._config.illustration === false ? "" : BANNER_WIDE_STYLE}${MOTION_STYLE}</style>
+    return `<style>${BASE_STYLE}${FULL_STYLE}${this._bannerStyle()}${this._config.illustration === false ? "" : BANNER_LONG_STYLE}${MOTION_STYLE}</style>
       <ha-card>
-        ${this._header(quotes, tots)}
+        ${this._header(quotes, tots, true)}
         <div class="content">
           ${this._exchanges(quotes)}
           ${this._total(tots)}

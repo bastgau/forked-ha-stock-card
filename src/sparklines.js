@@ -67,6 +67,22 @@ export const ST_CANDLES = [
   [176, 20, 26, 30, 16],
   [186, 24, 16, 28, 12],
 ];
+// The earlier candles of the long screen (full card), to the left of the others: a wide card shows more of them.
+export const ST_CANDLES_MORE = [
+  [-34, 50, 46, 55, 42],
+  [-24, 46, 52, 56, 42],
+  [-14, 52, 47, 56, 43],
+  [-4, 47, 41, 51, 37],
+  [6, 41, 45, 49, 38],
+  [16, 45, 38, 48, 34],
+  [26, 38, 34, 42, 30],
+  [36, 34, 40, 44, 31],
+  [46, 40, 47, 50, 37],
+  [56, 47, 43, 51, 39],
+  [66, 43, 50, 54, 40],
+  [76, 50, 55, 58, 46],
+  [86, 55, 49, 58, 45],
+];
 // Ticker items when the card has no quote with a change to show.
 export const ST_TAPE_FALLBACK = [
   ["AAPL", "+1.3%", "up"],
@@ -86,23 +102,26 @@ export const stIsNight = (hass, config) => {
 
 // The banner picture. `dir` is up | down (a closed market keeps the direction of its last session), `tape` the
 // ticker items [label, change, trend].
-// `uid` keeps each card's clip path apart on a page with several cards.
-export function stSceneSvg(uid, { dir, tape }) {
+// `uid` keeps each card's clip path apart on a page with several cards. `long`: a screen of 240 units instead of 120,
+// cut on its left to the width the card gives it (BANNER_LONG_STYLE).
+export function stSceneSvg(uid, { dir, tape, long = false }) {
+  const left = long ? -40 : 80;
+  const width = 200 - left;
   const up = dir !== "down";
-  const candles = ST_CANDLES.map(([x, o, c, h, l]) => (up ? [x, o, c, h, l] : [x, 72 - o, 72 - c, 72 - l, 72 - h]));
+  const candles = [...(long ? ST_CANDLES_MORE : []), ...ST_CANDLES].map(([x, o, c, h, l]) => (up ? [x, o, c, h, l] : [x, 72 - o, 72 - c, 72 - l, 72 - h]));
   const bars = candles
     .map(([x, o, c, h, l]) => {
       const cls = c < o ? "st-cu" : "st-cd";
       return `<line class="${cls}" x1="${x}" y1="${Math.min(h, l)}" x2="${x}" y2="${Math.max(h, l)}"/><rect class="${cls}" x="${x - 3}" y="${Math.min(o, c)}" width="6" height="${Math.max(2, Math.abs(o - c))}"/>`;
     })
     .join("");
-  const trendD = `M92 ${up ? 50 : 22} ${candles.map(([x, o, c]) => `L${x} ${(o + c) / 2}`).join(" ")}`;
-  // The tape: the items laid end to end (repeated to fill the 120-unit screen), twice, scrolled by one length.
+  const trendD = `M${left + (long ? 2 : 12)} ${up ? 50 : 22} ${candles.map(([x, o, c]) => `L${x} ${(o + c) / 2}`).join(" ")}`;
+  // The tape: the items laid end to end (repeated to fill the screen), twice, scrolled by one length.
   let items = tape.length ? tape : ST_TAPE_FALLBACK;
   const widthOf = (list) => list.reduce((w, [s, v]) => w + (s.length + v.length + 1) * ST_GLYPH + 8, 0);
-  while (widthOf(items) < 130) items = [...items, ...(tape.length ? tape : ST_TAPE_FALLBACK)];
+  while (widthOf(items) < width + 10) items = [...items, ...(tape.length ? tape : ST_TAPE_FALLBACK)];
   const len = Math.round(widthOf(items));
-  let x = 84;
+  let x = left + 4;
   const run = [0, 1]
     .map(() =>
       items
@@ -114,12 +133,12 @@ export function stSceneSvg(uid, { dir, tape }) {
         .join(""),
     )
     .join("");
-  return `<svg class="st-scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
-    <defs><clipPath id="st-tape-${uid}"><rect x="80" y="64" width="120" height="16"/></clipPath></defs>
-    <g class="st-grid">${[14, 28, 42, 56].map((y) => `<line x1="86" y1="${y}" x2="200" y2="${y}"/>`).join("")}</g>
+  return `<svg class="st-scene" viewBox="${long ? left : 0} 0 ${long ? width : 200} 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
+    <defs><clipPath id="st-tape-${uid}"><rect x="${left}" y="64" width="${width}" height="16"/></clipPath></defs>
+    <g class="st-grid">${[14, 28, 42, 56].map((y) => `<line x1="${left + 6}" y1="${y}" x2="200" y2="${y}"/>`).join("")}</g>
     ${bars}
-    <path class="st-trend" d="${trendD}"/>
-    <rect class="st-tapebg" x="80" y="64" width="120" height="16"/>
+    <path class="st-trend"${long ? ' style="--st-trend:360"' : ""} d="${trendD}"/>
+    <rect class="st-tapebg" x="${left}" y="64" width="${width}" height="16"/>
     <g clip-path="url(#st-tape-${uid})"><g class="st-tape" style="--st-len:-${len}px;--st-dur:${(len / ST_TAPE_SPEED).toFixed(1)}s">${run}</g></g>
   </svg>`;
 }

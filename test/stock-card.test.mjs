@@ -676,16 +676,18 @@ test("the exchanges of the quotes are listed under the header, without the pill"
   assert.match(plainCard, /<div class="sub"[^>]*>1 quote</);
 });
 
-test("the drawing is bigger on a wide full card, and keeps its proportions", () => {
-  const css = (Cls) => make(Cls, base(), { entities: ["sensor.yahoofinance_aapl"] })._render();
-  const steps = (html) => [...html.matchAll(/min-width: (\d+)px\) \{ \.banner \{ height: (\d+)px; \} \.st-scene \{ width: (\d+)px; height: (\d+)px; \} \.htext \{ right: (\d+)px/g)].map((m) => m.slice(1).map(Number));
-  const full = css(StockCard);
-  assert.equal(steps(full).length, 2);
-  for (const [, banner, w, h, right] of steps(full)) {
-    assert.equal(h, banner - 10, "above the strip");
-    assert.equal(w / h, 200 / 80);
-    assert.equal(right, (h * 120) / 80 + 6, "the text stops before the screen");
-  }
-  assert.ok(full.indexOf("min-width: 340px") > full.indexOf(".banner { position: relative"), "after the base size");
-  assert.equal(steps(css(StockMiniCard)).length, 0);
+test("the drawing is longer on a wide full card, with more candles, at the same height", () => {
+  const html = (Cls) => make(Cls, base(), { entities: ["sensor.yahoofinance_aapl"] })._render();
+  const full = html(StockCard);
+  const mini = html(StockMiniCard);
+  const candles = (h) => [...h.matchAll(/<rect class="st-c[ud]" x="(-?\d+)"/g)].map((m) => Number(m[1]));
+  assert.equal(candles(full).length, candles(mini).length + 13);
+  assert.ok(candles(full).every((x, i, all) => !i || x === all[i - 1] + 10), "evenly spaced");
+  assert.match(full, /viewBox="-40 0 240 80"/);
+  assert.match(mini, /viewBox="0 0 200 80"/);
+  const steps = [...full.matchAll(/min-width: \d+px\) \{ \.st-scene \{ width: (\d+)px; \} \.htext \{ right: (\d+)px/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.deepEqual(plain(steps), [[160, 166], [200, 206], [240, 246]]);
+  assert.ok(full.indexOf(".st-scene { width: 120px") > full.indexOf(".banner { position: relative"), "after the base size");
+  assert.doesNotMatch(full, /\.banner \{ height/);
+  assert.doesNotMatch(mini, /\.st-scene \{ width/);
 });
