@@ -306,9 +306,9 @@ export class StockCard extends HTMLElement {
     const yahoo = quotes.some((q) => q.yahoo);
     if (yahoo) sub.push("Yahoo Finance");
     // The status pill, in the icon's colour: the market's state, else (no market sensor, or hidden) the day's move,
-    // unless the total of the portfolio already shows it.
+    // unless the card shows the total of the portfolio, where that move belongs (even while it is not known yet).
     const dayPct = tots.length === 1 && tots[0].pct !== null ? tots[0].pct : pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : null;
-    const inTotal = c.show_total !== false && tots.length === 1 && tots[0].pct !== null;
+    const inTotal = c.show_total !== false && tots.length > 0;
     const chipText = market ? esc(this._t(`market_${market.state}`)) : dayPct === null || inTotal ? "" : esc(fmtPct(dayPct, this._loc()));
     const chipEntity = market ? ` clickable" role="button" tabindex="0" data-entity="${esc(market.id)}"` : '"';
     // Not above the line of the exchanges, which tells more, the day's move being in the total: a neutral pill then gives

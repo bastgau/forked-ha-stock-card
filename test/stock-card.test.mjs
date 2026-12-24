@@ -719,3 +719,12 @@ test("a neutral pill gives the last update, where no other pill is shown", () =>
   assert.doesNotMatch(pill(StockCard, { ...own, show_market_state: true }), /updated/, "the state of the market keeps its pill");
   assert.throws(() => new StockCard().setConfig({ last_update: 3 }), /last_update/);
 });
+
+test("no change pill beside a total, even while the day's change is not known: the last update instead", () => {
+  const el = labelled({ "sensor.crypto_a_price": { state: "110", last_updated: "2026-12-24T14:02:15+00:00", attributes: { friendly_name: "A", symbol: "A", quantity: 2, previous_close: null, unit_of_measurement: "EUR" } } });
+  const quotes = el._quotes().map((q) => ({ ...q, change: 10, pct: 10, periodic: true }));
+  const html = el._header(quotes, el._totals(quotes));
+  assert.equal([...html.matchAll(/<span class="chip /g)].length, 1);
+  assert.match(html, /<span class="chip idle updated"/);
+  assert.match(el._header(quotes, []), /<span class="chip up"/, "no position: the pill of the change stays");
+});
