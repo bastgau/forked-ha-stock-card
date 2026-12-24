@@ -14,6 +14,8 @@ export let stUid = 0;
 // and the status pill on its row (.trow).
 export const PILL_GROUND_PX = 10;
 export const PILL_GAP_PX = 8;
+// The last update stands further from the title (its margin in BASE_STYLE).
+export const PILL_UPDATED_PX = 10;
 
 export class StockCard extends HTMLElement {
   constructor() {
@@ -143,10 +145,16 @@ export class StockCard extends HTMLElement {
       const name = row?.querySelector(".name");
       const chips = row ? [...row.children].filter((n) => n.classList.contains("chip")) : [];
       if (!name?.getBoundingClientRect || !chips.length) continue;
-      t.classList.remove("pill-below", "pill-dot");
+      t.classList.remove("pill-below", "pill-dot", "pill-high");
       // The title's whole width (scrollWidth is rounded: 1 px more, so that a title that fits is never cut).
-      const need = chips.reduce((w, c) => w + PILL_GAP_PX + c.getBoundingClientRect().width, name.scrollWidth + 1);
-      if (need <= row.getBoundingClientRect().width + 0.5) continue;
+      const updated = chips.some((c) => c.classList.contains("updated"));
+      const start = name.scrollWidth + 1 + (updated ? PILL_UPDATED_PX : 0);
+      const need = chips.reduce((w, c) => w + PILL_GAP_PX + c.getBoundingClientRect().width, start);
+      if (need <= row.getBoundingClientRect().width + 0.5) {
+        // Halfway down the title and the subtitle, unless the subtitle runs under it: then level with the title.
+        if (updated && [...t.querySelectorAll(".sub")].some((n) => n.getBoundingClientRect().width > start)) t.classList.add("pill-high");
+        continue;
+      }
       t.classList.add("pill-below");
       const banner = t.closest(".banner");
       if (!banner) continue;

@@ -53,6 +53,12 @@ export const BASE_STYLE = `
   .trow { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .trow .name { flex: 0 1 auto; min-width: 0; }
   .trow .chip { flex: none; }
+  /* The last update: 10 px further, and halfway down the title and the subtitle (level with the icon). */
+  .titles:not(.pill-below) .chip.updated { margin-left: 10px; position: relative; top: 10px; }
+  .titles.pill-high:not(.pill-below) .chip.updated, :host([hide-title]) .titles .chip.updated, :host([hide-subtitle]) .titles .chip.updated { top: 0; }
+  :host([hide-title]) .titles .chip.updated { margin-left: 0; }
+  /* As wide as its text, for _fitPill to tell whether it runs under the pill. */
+  .titles .sub { align-self: flex-start; max-width: 100%; }
   .titles.pill-below .trow { display: contents; }
   .titles.pill-below .sub { order: 1; }
   .titles.pill-below .chip { order: 2; align-self: flex-start; margin-top: 2px; }
@@ -132,13 +138,16 @@ export const BANNER_STYLE = `
 `;
 
 // Full card only, after BANNER_STYLE: the long screen, cut on its left, with more candles on a wider card. The text
-// stops 6 px before it, and keeps about 240 px: the icon, a short title and the pill of the last update on one row.
+// stops 6 px before it, and keeps about 230 px: the icon, a short title and the pill of the last update on one row.
 export const BANNER_LONG_STYLE = `
   @container (min-width: 260px) { .st-scene { width: 80px; } .htext { right: 86px; } }
-  @container (min-width: 360px) { .st-scene { width: 100px; } .htext { right: 106px; } }
-  @container (min-width: 400px) { .st-scene { width: 140px; } .htext { right: 146px; } }
-  @container (min-width: 440px) { .st-scene { width: 180px; } .htext { right: 186px; } }
-  @container (min-width: 500px) { .st-scene { width: 240px; } .htext { right: 246px; } }
+  @container (min-width: 340px) { .st-scene { width: 100px; } .htext { right: 106px; } }
+  @container (min-width: 360px) { .st-scene { width: 120px; } .htext { right: 126px; } }
+  @container (min-width: 370px) { .st-scene { width: 130px; } .htext { right: 136px; } }
+  @container (min-width: 380px) { .st-scene { width: 140px; } .htext { right: 146px; } }
+  @container (min-width: 400px) { .st-scene { width: 160px; } .htext { right: 166px; } }
+  @container (min-width: 440px) { .st-scene { width: 200px; } .htext { right: 206px; } }
+  @container (min-width: 480px) { .st-scene { width: 240px; } .htext { right: 246px; } }
 `;
 
 // Appended last to every card style: with "reduce motion" set, nothing animates.

@@ -10,7 +10,7 @@ const SRC = source;
 
 // A title block (.titles > .trow > .name + .chip, then .sub) in a banner `bannerH` px high (null: a classic header),
 // whose boxes follow the classes _fitPill sets: the parts stacked and centred above the 10 px ground strip.
-function block({ rowW, titleW, chipW, nameH = 20, subH = 17, bannerH = 90 }) {
+function block({ rowW, titleW, chipW, nameH = 20, subH = 17, bannerH = 90, updated = false, subW = 100 }) {
   const classes = new Set(["titles"]);
   const classList = {
     add: (...c) => {
@@ -26,10 +26,10 @@ function block({ rowW, titleW, chipW, nameH = 20, subH = 17, bannerH = 90 }) {
     const below = classes.has("pill-below");
     const height = nameH + subH + (below ? 18 : 0);
     const top = ((bannerH ?? 80) - 10 - height) / 2;
-    return { name: box(top, nameH, titleW), sub: box(top + nameH, subH), chip: box(below ? top + nameH + subH : top + 2, 18, classes.has("pill-dot") ? 14 : chipW) };
+    return { name: box(top, nameH, titleW), sub: box(top + nameH, subH, subW), chip: box(below ? top + nameH + subH : top + 2, 18, classes.has("pill-dot") ? 14 : chipW) };
   };
   const name = { scrollWidth: titleW, getBoundingClientRect: () => layout().name };
-  const chip = { classList: { contains: (c) => c === "chip" }, getBoundingClientRect: () => layout().chip };
+  const chip = { classList: { contains: (c) => c === "chip" || (updated && c === "updated") }, getBoundingClientRect: () => layout().chip };
   const sub = { getBoundingClientRect: () => layout().sub };
   const row = { children: [name, chip], querySelector: () => name, getBoundingClientRect: () => box(0, 20, rowW) };
   name.classList = { contains: () => false };
@@ -99,4 +99,16 @@ test("no fixed width decides the pill's place, only its dot at 200 px or less", 
   }
   assert.match(SRC, /\.titles\.pill-below\s/);
   assert.match(SRC, /\.titles\.pill-dot\s/);
+});
+
+test("the last update: 10 px further from the title, and level with it when the subtitle runs under it", () => {
+  const at = (o) => {
+    const b = block({ titleW: 60, chipW: 100, subW: 50, updated: true, ...o });
+    fit(b);
+    return [...b.classes].filter((c) => c !== "titles").join(" ");
+  };
+  assert.equal(at({ rowW: 179 }), "", "60 + 1 + 10 + 8 + 100");
+  assert.match(at({ rowW: 178 }), /pill-below/);
+  assert.equal(at({ rowW: 300, subW: 120 }), "pill-high");
+  assert.equal(at({ rowW: 300, subW: 120, updated: false }), "", "the other pills stay on the title row");
 });

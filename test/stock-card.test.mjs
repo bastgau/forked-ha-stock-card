@@ -686,10 +686,10 @@ test("the drawing is longer on a wide full card, with more candles, at the same 
   assert.match(full, /viewBox="-40 0 240 80"/);
   assert.match(mini, /viewBox="0 0 200 80"/);
   const steps = [...full.matchAll(/min-width: (\d+)px\) \{ \.st-scene \{ width: (\d+)px; \} \.htext \{ right: (\d+)px/g)].map((m) => m.slice(1).map(Number));
-  assert.deepEqual(plain(steps.map(([, w]) => w)), [80, 100, 140, 180, 240]);
+  assert.deepEqual(plain(steps.map(([, w]) => w)), [80, 100, 120, 130, 140, 160, 200, 240]);
   for (const [card, w, right] of steps) {
     assert.equal(right, w + 6);
-    if (card >= 360) assert.ok(card - w >= 254, "room for the title and the pill of the last update on one row");
+    if (card >= 360) assert.ok(card - w >= 240, "room for the title and the pill of the last update on one row");
   }
   assert.ok(full.indexOf(".st-scene { width: 80px") > full.indexOf(".banner { position: relative"), "after the base size");
   assert.doesNotMatch(full, /\.banner \{ height/);
