@@ -672,3 +672,17 @@ test("the exchanges of the quotes are listed under the header, without the pill"
   assert.doesNotMatch(plainCard, /class="count"/);
   assert.match(plainCard, /<div class="sub"[^>]*>1 quote</);
 });
+
+test("the drawing is bigger on a wide full card, and keeps its proportions", () => {
+  const css = (Cls) => make(Cls, base(), { entities: ["sensor.yahoofinance_aapl"] })._render();
+  const steps = (html) => [...html.matchAll(/min-width: (\d+)px\) \{ \.banner \{ height: (\d+)px; \} \.st-scene \{ width: (\d+)px; height: (\d+)px; \} \.htext \{ right: (\d+)px/g)].map((m) => m.slice(1).map(Number));
+  const full = css(StockCard);
+  assert.equal(steps(full).length, 2);
+  for (const [, banner, w, h, right] of steps(full)) {
+    assert.equal(h, banner - 10, "above the strip");
+    assert.equal(w / h, 200 / 80);
+    assert.equal(right, (h * 120) / 80 + 6, "the text stops before the screen");
+  }
+  assert.ok(full.indexOf("min-width: 340px") > full.indexOf(".banner { position: relative"), "after the base size");
+  assert.equal(steps(css(StockMiniCard)).length, 0);
+});

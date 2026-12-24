@@ -38,7 +38,7 @@ export const BASE_STYLE = `
   .header .chip.idle, .header .chip.flat, .header .chip.closed { color: var(--primary-text-color); }
   .chip-label { white-space: nowrap; }
   /* The exchanges of the quotes: a full dot when open, a hollow one when closed. */
-  .exchanges { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; line-height: 16px; }
+  .exchanges { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 12px; line-height: 16px; }
   .exchange { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--primary-text-color); }
   .exchange .dot { width: 8px; height: 8px; box-sizing: border-box; }
   .exchange.mid { --c: var(--st-warn); }
@@ -80,7 +80,7 @@ export const BASE_STYLE = `
   @keyframes tick1 { from { background: color-mix(in srgb, var(--f) 28%, transparent); } to { background: transparent; } }
 `;
 
-// The illustrated header ("banner"): 90 px on both cards, the text on the sky at the left, the stock-exchange
+// The illustrated header ("banner"): 90 px on both cards (taller on a wide full card, see BANNER_WIDE_STYLE), the text on the sky at the left, the stock-exchange
 // screen at the right, the ticker strip edge to edge at the bottom. Day and night colours.
 export const BANNER_STYLE = `
   .banner { position: relative; overflow: hidden; height: 90px; color: #1b2430;
@@ -127,6 +127,14 @@ export const BANNER_STYLE = `
   /* Narrow card: no room for the screen beside the text, the sky and the strip stay. */
   .banner + .content { padding-top: 12px; }
   @container (max-width: 259px) { .st-scene { display: none; } .htext { right: 12px; } :host([mini]) .htext { right: 36px; } }
+`;
+
+// Full card only, after BANNER_STYLE, whose sizes it replaces.
+export const BANNER_WIDE_STYLE = `
+  /* A bigger drawing where the card is wide enough to keep room for the title: the screen fills the banner's height
+     above the strip, and takes 1.5 times that height in width (the text stops 6 px before it). */
+  @container (min-width: 340px) { .banner { height: 120px; } .st-scene { width: 275px; height: 110px; } .htext { right: 171px; } }
+  @container (min-width: 440px) { .banner { height: 150px; } .st-scene { width: 350px; height: 140px; } .htext { right: 216px; } }
 `;
 
 // Appended last to every card style: with "reduce motion" set, nothing animates.
