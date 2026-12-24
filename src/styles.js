@@ -131,13 +131,14 @@ export const BANNER_STYLE = `
   @container (max-width: 259px) { .st-scene { display: none; } .htext { right: 12px; } :host([mini]) .htext { right: 36px; } }
 `;
 
-// Full card only, after BANNER_STYLE: the long screen, cut on its left to 120 px, and to more candles on a wider card.
-// The text stops 6 px before it.
+// Full card only, after BANNER_STYLE: the long screen, cut on its left, with more candles on a wider card. The text
+// stops 6 px before it, and keeps about 240 px: the icon, a short title and the pill of the last update on one row.
 export const BANNER_LONG_STYLE = `
-  .st-scene { width: 120px; }
-  @container (min-width: 340px) { .st-scene { width: 160px; } .htext { right: 166px; } }
-  @container (min-width: 400px) { .st-scene { width: 200px; } .htext { right: 206px; } }
-  @container (min-width: 460px) { .st-scene { width: 240px; } .htext { right: 246px; } }
+  @container (min-width: 260px) { .st-scene { width: 80px; } .htext { right: 86px; } }
+  @container (min-width: 360px) { .st-scene { width: 100px; } .htext { right: 106px; } }
+  @container (min-width: 400px) { .st-scene { width: 140px; } .htext { right: 146px; } }
+  @container (min-width: 440px) { .st-scene { width: 180px; } .htext { right: 186px; } }
+  @container (min-width: 500px) { .st-scene { width: 240px; } .htext { right: 246px; } }
 `;
 
 // Appended last to every card style: with "reduce motion" set, nothing animates.
