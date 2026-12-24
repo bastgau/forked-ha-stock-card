@@ -280,9 +280,11 @@ export class StockCard extends HTMLElement {
     const sub = [`${n} ${tn(this._hass, c, "quotes_lc", n)}`];
     const yahoo = quotes.some((q) => q.yahoo);
     if (yahoo) sub.push("Yahoo Finance");
-    // The status pill, in the icon's colour: the market's state, else (no market sensor, or hidden) the day's move.
+    // The status pill, in the icon's colour: the market's state, else (no market sensor, or hidden) the day's move,
+    // unless the total of the portfolio already shows it.
     const dayPct = tots.length === 1 && tots[0].pct !== null ? tots[0].pct : pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : null;
-    const chipText = market ? esc(this._t(`market_${market.state}`)) : dayPct === null ? "" : esc(fmtPct(dayPct, this._loc()));
+    const inTotal = c.show_total !== false && tots.length === 1 && tots[0].pct !== null;
+    const chipText = market ? esc(this._t(`market_${market.state}`)) : dayPct === null || inTotal ? "" : esc(fmtPct(dayPct, this._loc()));
     const chipEntity = market ? ` clickable" role="button" tabindex="0" data-entity="${esc(market.id)}"` : '"';
     // No pill above the line of the exchanges: it tells more, and the day's move is in the total.
     const exchanges = this._exchanges(quotes);
@@ -496,7 +498,7 @@ export class StockCard extends HTMLElement {
           ${this._exchanges(quotes)}
           ${this._total(tots)}
           <div>
-            <div class="section-title">${esc(this._t("quotes"))}<span class="count">${quotes.length}</span>${quotes.length > 1 ? this._sortMenu(quotes) : ""}</div>
+            <div class="section-title">${esc(this._t("quotes"))}${quotes.length > 1 ? this._sortMenu(quotes) : ""}</div>
             <div class="list${this._config.show_history === false ? " nospark" : ""}">${quotes.map((q) => this._row(q)).join("")}</div>
           </div>
         </div>

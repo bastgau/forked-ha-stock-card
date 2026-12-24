@@ -149,7 +149,6 @@ export const FULL_STYLE = `
   .total .d .muted { font-size: 12px; }
   .section-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase;
                    letter-spacing: .04em; color: var(--secondary-text-color); }
-  .section-title .count { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .sort { margin-left: auto; flex: none; max-width: 55%; height: 26px; padding: 0 4px; font: inherit; font-size: 12px; border-radius: 8px;
           cursor: pointer; text-transform: none; letter-spacing: 0; border: 1px solid var(--divider-color, rgba(127,127,127,.25));
           background: transparent; color: var(--primary-text-color); }

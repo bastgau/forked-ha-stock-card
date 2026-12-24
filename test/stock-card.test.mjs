@@ -661,8 +661,14 @@ test("the exchanges of the quotes are listed under the header, without the pill"
     assert.match(el._render(), /class="exchange closed clickable"[^>]*title="New York: /);
     states["sensor.ex_ny"] = ex("CLOSED");
   }
-  // no market_states (a card of crypto-currencies): no line, the pill stays
-  const plainCard = make(StockCard, states, { entities: ["sensor.a_price"] })._render();
+  // no market_states (a card of crypto-currencies): no line, and the pill only when no total shows the day's move
+  const own = { entities: [{ entity: "sensor.a_price", quantity: 1 }] };
+  const plainCard = make(StockCard, states, own)._render();
   assert.doesNotMatch(plainCard, /class="exchanges"/);
-  assert.match(plainCard, /<span class="chip up"/);
+  assert.match(plainCard, /class="total"/);
+  assert.doesNotMatch(plainCard, /<span class="chip /);
+  assert.match(make(StockCard, states, { ...own, show_total: false })._render(), /<span class="chip up"/);
+  // the number of quotes is in the header only
+  assert.doesNotMatch(plainCard, /class="count"/);
+  assert.match(plainCard, /<div class="sub"[^>]*>1 quote</);
 });
