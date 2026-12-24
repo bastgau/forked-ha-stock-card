@@ -125,13 +125,15 @@ export const totals = (quotes, { hass, config } = {}) => {
 
 // Sorts: card order, name, change (% of the day, highest first), position value (highest first). Unavailable
 // quotes always go last.
-// `change` and `gain`: highest first; their `_asc` twins: lowest first.
-export const SORTS = ["name", "gain", "gain_asc", "change", "change_asc", "value"];
+// `change`, `gain` (its amount) and `gain_pct`: highest first; their `_asc` twins: lowest first.
+export const SORTS = ["name", "gain", "gain_asc", "gain_pct", "gain_pct_asc", "change", "change_asc", "value"];
 // The label of a sort: "Gain +" (highest first), "Gain −" (lowest first)... `tr` translates a key.
-export const sortLabel = (tr, by) => {
+// `symbol` (optional): the currency of the gains, telling "Gain € +" from "Gain % +".
+export const sortLabel = (tr, by, symbol = "") => {
   const base = by.replace(/_asc$/, "");
-  const text = tr(base === "gain" ? "gain" : `sort_${base}`);
-  return base === "gain" || base === "change" ? `${text} ${by === base ? "+" : "−"}` : text;
+  const sign = by === base ? "+" : "−";
+  if (base === "gain" || base === "gain_pct") return [tr("gain"), base === "gain" ? symbol : "%", sign].filter(Boolean).join(" ");
+  return base === "change" ? `${tr("sort_change")} ${sign}` : tr(`sort_${base}`);
 };
 // `label`: what names a quote on the card (its symbol, or its company name), which the name sort follows.
 export const sortQuotes = (quotes, by, locale = "en", label = (q) => q.symbol || q.name) => {
@@ -140,6 +142,7 @@ export const sortQuotes = (quotes, by, locale = "en", label = (q) => q.symbol ||
   const key = {
     change: (q) => (q.stale ? null : q.pct),
     gain: (q) => q.gain,
+    gain_pct: (q) => q.gainPct,
     value: (q) => q.value,
   }[String(by).replace(/_asc$/, "")];
   // A quote without the figure comes after the others, in both directions.

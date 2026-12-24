@@ -479,8 +479,11 @@ export class StockCard extends HTMLElement {
   _sortMenu(quotes) {
     const opts = SORTS.filter((k) => (k === "value" ? quotes.some((q) => q.value !== null) : !k.startsWith("gain") || quotes.some((q) => (q.gain ?? null) !== null)));
     const by = opts.includes(this._sortUsed) ? this._sortUsed : "name";
+    // The currency of the gains, when they share one: "€" out of "0 €".
+    const units = [...new Set(quotes.filter((q) => (q.gain ?? null) !== null).map((q) => q.unit))];
+    const symbol = units.length === 1 ? fmtMoney(0, units[0], this._loc(), { decimals: 0 }).replace(/[\d\s]/g, "") : "";
     return `<select class="sort" data-ctl="sort" aria-label="${esc(this._t("sort_by"))}" title="${esc(this._t("sort_by"))}">${opts
-      .map((k) => `<option value="${k}"${k === by ? " selected" : ""}>${esc(sortLabel((key) => this._t(key), k))}</option>`)
+      .map((k) => `<option value="${k}"${k === by ? " selected" : ""}>${esc(sortLabel((key) => this._t(key), k, symbol))}</option>`)
       .join("")}</select>`;
   }
 
