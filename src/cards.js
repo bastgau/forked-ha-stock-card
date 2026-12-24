@@ -2,7 +2,7 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, nf, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
-import { dayOf, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
+import { dayOf, exchangesOf, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
@@ -284,9 +284,11 @@ export class StockCard extends HTMLElement {
     const dayPct = tots.length === 1 && tots[0].pct !== null ? tots[0].pct : pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : null;
     const chipText = market ? esc(this._t(`market_${market.state}`)) : dayPct === null ? "" : esc(fmtPct(dayPct, this._loc()));
     const chipEntity = market ? ` clickable" role="button" tabindex="0" data-entity="${esc(market.id)}"` : '"';
+    // No pill above the line of the exchanges: it tells more, and the day's move is in the total.
+    const exchanges = this._exchanges(quotes);
     const title = esc(c.title || this._t("title_default"));
     const logo = `<a class="logo ${status}" href="${esc(this._logoUrl())}" target="_blank" rel="noopener noreferrer" title="${title}" aria-label="${title}">${svgIcon(ICONS[status] || ICONS.flat)}${yahoo ? `<img class="brand" src="${IMG_YAHOO}" alt="Yahoo Finance">` : ""}</a>`;
-    const chip = chipText
+    const chip = chipText && !exchanges
       ? `<span class="chip ${status}${chipEntity} title="${chipText}" aria-label="${chipText}"><span class="dot"></span><span class="chip-label">${chipText}</span></span>`
       : "";
     const subText = `<div class="sub" title="${esc(sub.join(" · "))}">${esc(sub.join(" · "))}</div>`;
@@ -356,6 +358,20 @@ export class StockCard extends HTMLElement {
 
   _price(q) {
     return fmtMoney(q.price, q.unit, this._loc(), { decimals: this._config.decimals });
+  }
+
+  // Under the header: the exchanges of the quotes, each open (green), before or after hours (orange) or closed (grey).
+  _exchanges(quotes) {
+    if (this._config.show_market_state === false) return "";
+    const list = exchangesOf(this._hass, this._config, quotes);
+    if (!list.length) return "";
+    return `<div class="exchanges">${list
+      .map((x) => {
+        const text = esc(`${x.name}: ${this._t(x.state ? `market_${x.state}` : "unavailable")}`);
+        const cls = { open: "up", pre: "mid", post: "mid" }[x.state] ?? "closed";
+        return `<span class="exchange ${cls} clickable" role="button" tabindex="0" data-key="${esc(x.id)}" data-entity="${esc(x.id)}" title="${text}" aria-label="${text}"><span class="dot"></span>${esc(x.name)}</span>`;
+      })
+      .join("")}</div>`;
   }
 
   // What the day's change is of: "today", or the date of the latest session ("Fri, Dec 18") when it is past.
@@ -477,6 +493,7 @@ export class StockCard extends HTMLElement {
       <ha-card>
         ${this._header(quotes, tots)}
         <div class="content">
+          ${this._exchanges(quotes)}
           ${this._total(tots)}
           <div>
             <div class="section-title">${esc(this._t("quotes"))}<span class="count">${quotes.length}</span>${quotes.length > 1 ? this._sortMenu(quotes) : ""}</div>
@@ -635,6 +652,7 @@ export class StockMiniCard extends StockCard {
       <ha-card>
         ${this._header(quotes, tots)}
         <div class="content">
+          ${this._exchanges(quotes)}
           ${total}
           ${shown.map((q) => this._metric(q)).join("")}
           ${quotes.length > max ? `<div class="foot">${esc(this._t("more", { n: quotes.length - max }))}</div>` : ""}

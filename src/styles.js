@@ -37,6 +37,13 @@ export const BASE_STYLE = `
   .header .chip { line-height: 16px; box-sizing: border-box; }
   .header .chip.idle, .header .chip.flat, .header .chip.closed { color: var(--primary-text-color); }
   .chip-label { white-space: nowrap; }
+  /* The exchanges of the quotes: a full dot when open, a hollow one when closed. */
+  .exchanges { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; line-height: 16px; }
+  .exchange { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--primary-text-color); }
+  .exchange .dot { width: 8px; height: 8px; box-sizing: border-box; }
+  .exchange.mid { --c: var(--st-warn); }
+  .exchange.closed { color: var(--secondary-text-color); }
+  .exchange.closed .dot { background: transparent; border: 1.5px solid var(--c); }
   /* The status pill (classic header and banner): on the title row, 8 px after the title, only when the whole title
      and the pill's whole label fit there; otherwise on its own line under the subtitle, which then keeps one line.
      Its dot alone at 200 px or less, or when the banner has no room left for its label (pill-dot): the label stays

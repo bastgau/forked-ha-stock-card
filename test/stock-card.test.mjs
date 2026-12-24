@@ -638,3 +638,31 @@ test("crypto template sensors: change since the last close, position and total w
   assert.match(el._row(quotes[1]), /€0\.1223/);
   assert.match(el._total([tot]), />today</);
 });
+
+test("the exchanges of the quotes are listed under the header, without the pill", () => {
+  const on = (name, exchange) => ({ state: "10", attributes: { friendly_name: name, exchange, previous_close: 9, quantity: 1, unit_of_measurement: "EUR" } });
+  const ex = (state) => ({ state, attributes: {} });
+  const states = {
+    "sensor.a_price": on("A", "Euronext Paris"), "sensor.b_price": on("B", "Nasdaq"), "sensor.c_price": on("C", "New York Stock Exchange"), "sensor.d_price": on("D", "Deutsche Börse Xetra"),
+    "sensor.ex_paris": ex("OPEN"), "sensor.ex_ny": ex("CLOSED"), "sensor.ex_de": ex("PRE"), "sensor.ex_uk": ex("OPEN"),
+  };
+  const market_states = { paris: "sensor.ex_paris", Francfort: "sensor.ex_de", london: "sensor.ex_uk", new_york: "sensor.ex_ny" };
+  for (const Cls of [StockCard, StockMiniCard]) {
+    const el = make(Cls, states, { entities: ["sensor.a_price", "sensor.b_price", "sensor.c_price", "sensor.d_price"], market_states });
+    const html = el._render();
+    const found = [...html.matchAll(/<span class="exchange (\w+) clickable"[^>]*data-entity="([^"]+)" title="([^"]+)"/g)].map((m) => m.slice(1));
+    assert.deepEqual(found, [["up", "sensor.ex_paris", "Paris: Market open"], ["mid", "sensor.ex_de", "Francfort: Pre-market"], ["closed", "sensor.ex_ny", "New York: Market closed"]], "London has no quote");
+    assert.doesNotMatch(html, /<span class="chip /);
+    assert.ok(html.indexOf('class="exchanges"') > html.indexOf('class="banner'), "after the header");
+    el._config = { ...el._config, show_market_state: false };
+    assert.doesNotMatch(el._render(), /class="exchanges"/);
+    delete states["sensor.ex_ny"];
+    el._config = { ...el._config, show_market_state: true };
+    assert.match(el._render(), /class="exchange closed clickable"[^>]*title="New York: /);
+    states["sensor.ex_ny"] = ex("CLOSED");
+  }
+  // no market_states (a card of crypto-currencies): no line, the pill stays
+  const plainCard = make(StockCard, states, { entities: ["sensor.a_price"] })._render();
+  assert.doesNotMatch(plainCard, /class="exchanges"/);
+  assert.match(plainCard, /<span class="chip up"/);
+});

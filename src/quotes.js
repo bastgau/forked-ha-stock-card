@@ -81,7 +81,9 @@ export const MARKET_STATES = { REGULAR: "open", OPEN: "open", PRE: "pre", PREPRE
 const EXCHANGE_WORDS = {
   paris: ["euronext"],
   frankfurt: ["xetra", "deutsche"],
+  francfort: ["frankfurt", "xetra", "deutsche"],
   london: ["lse"],
+  londres: ["london", "lse"],
   new_york: ["nyse", "nasdaq"],
 };
 
@@ -126,6 +128,20 @@ export const markSessions = (quotes) => {
   const latest = quotes.reduce((d, q) => (q.session && (!d || q.session > d) ? q.session : d), null);
   for (const q of quotes) q.stale = !!q.session && q.session < latest;
   return quotes.some((q) => !q.session && !q.periodic && (q.change ?? null) !== null) ? null : latest;
+};
+
+// The exchanges of `market_states` the quotes are listed on, in the order given: { name, id, state }. The name is the
+// key as written, a plain key ("new_york") being put in capitals ("New York").
+export const exchangesOf = (hass, config, quotes) => {
+  if (!marketEntities(config).length) return [];
+  const used = new Set(quotes.map((q) => q.marketEntity).filter(Boolean));
+  return Object.entries(config.market_states)
+    .filter(([, id]) => used.has(id))
+    .map(([key, id]) => ({
+      name: /^[a-z_]+$/.test(key) ? key.split("_").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") : key,
+      id,
+      state: MARKET_STATES[String(hass.states[id]?.state ?? "").toUpperCase()] || null,
+    }));
 };
 
 // Everything a row shows, from a sensor and its configuration. `hist` (optional): its points over the period,
