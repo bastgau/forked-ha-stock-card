@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { load } from "./load.mjs";
 import { source } from "./source.mjs";
 
-const { StockCard, StockMiniCard, quoteOf, quoteConfigs, totals, sortQuotes, marketOf, fmtMoney, fmtPct, spark, downsample, isYahoo, sameSig, trend, rateOf, dayOf, sessionOf } = load(
+const { StockCard, ICONS, StockMiniCard, quoteOf, quoteConfigs, totals, sortQuotes, marketOf, fmtMoney, fmtPct, spark, downsample, isYahoo, sameSig, trend, rateOf, dayOf, sessionOf } = load(
   "stock-card.js",
-  ["StockCard", "StockMiniCard", "quoteOf", "quoteConfigs", "totals", "sortQuotes", "marketOf", "fmtMoney", "fmtPct", "spark", "downsample", "isYahoo", "sameSig", "trend", "rateOf", "dayOf", "sessionOf"],
+  ["StockCard", "ICONS", "StockMiniCard", "quoteOf", "quoteConfigs", "totals", "sortQuotes", "marketOf", "fmtMoney", "fmtPct", "spark", "downsample", "isYahoo", "sameSig", "trend", "rateOf", "dayOf", "sessionOf"],
 );
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -338,8 +338,8 @@ test("illustrated header: status colours the icon and the strip, night follows t
   assert.match(down, /g-tickdown/);
   const closedStates = { ...states, "sensor.yahoofinance_aapl": yahoo("sensor.yahoofinance_aapl", 200, 2, { marketState: "CLOSED" }) };
   const closed = make(StockCard, closedStates, { entities: ["sensor.yahoofinance_aapl"] })._render();
-  assert.match(closed, /class="logo up"/, "the trend of the last session stays");
-  assert.match(closed, /g-tickup"/);
+  assert.match(closed, /class="logo closed"/);
+  assert.match(closed, /g-tick"/, "a grey strip");
   assert.match(closed, /class="banner st-closed /, "the picture stands still");
   assert.match(closed, /class="chip closed /);
   assert.doesNotMatch(closed, /MARKET CLOSED/, "no market status in the picture");
@@ -731,15 +731,20 @@ test("no change pill beside a total, even while the day's change is not known: t
   assert.match(el._header(quotes, []), /<span class="chip up"/, "no position: the pill of the change stays");
 });
 
-test("every exchange closed: the icon keeps the trend of the last session", () => {
+test("every exchange closed: a grey icon, whose arrow keeps the trend of the last session, and a grey strip", () => {
   const time = `${dayOf({}, new Date(Date.now() - 864e5))} 17:35:00`;
-  const icon = (price) => {
+  const icon = (price, state = "CLOSED") => {
     const quote = held("Paris", price, 100, time);
     quote.attributes.exchange = "Euronext Paris";
-    const el = labelled({ "sensor.a_price": quote, "sensor.ex_paris": { state: "CLOSED", attributes: {} } }, { market_states: { paris: "sensor.ex_paris" }, show_market_state: true });
-    return /class="logo (\w+)"/.exec(el._render())[1];
+    const el = labelled({ "sensor.a_price": quote, "sensor.ex_paris": { state, attributes: {} } }, { market_states: { paris: "sensor.ex_paris" }, show_market_state: true });
+    const html = el._render();
+    const path = /class="logo [^>]*>\s*<svg[^>]*><path d="([^"]+)"/.exec(html)[1];
+    return [/class="logo (\w+)"/.exec(html)[1], Object.keys(ICONS).find((k) => ICONS[k] === path), /class="st-ground ([\w-]+)"/.exec(html)[1]];
   };
-  assert.deepEqual([icon(103), icon(97), icon(100)], ["up", "down", "flat"]);
+  assert.deepEqual(plain(icon(103)), ["closed", "up", "g-tick"]);
+  assert.deepEqual(plain(icon(97)), ["closed", "down", "g-tick"]);
+  assert.deepEqual(plain(icon(100)), ["closed", "flat", "g-tick"]);
+  assert.deepEqual(plain(icon(97, "OPEN")), ["down", "down", "g-tickdown"]);
 });
 
 test("change_period: 24h: every change is against the price of 24 hours ago", async () => {
