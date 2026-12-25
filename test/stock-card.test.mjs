@@ -340,7 +340,8 @@ test("illustrated header: status colours the icon and the strip, night follows t
   const closed = make(StockCard, closedStates, { entities: ["sensor.yahoofinance_aapl"] })._render();
   assert.match(closed, /class="logo closed"/);
   assert.match(closed, /g-tick"/, "a grey strip");
-  assert.match(closed, /class="banner st-closed /, "the picture stands still");
+  assert.match(closed, /class="banner st-closed /, "the picture stands still, in greys");
+  for (const c of ["line.st-cu", "rect.st-cu", "line.st-cd", "rect.st-cd", ".st-trend"]) assert.ok(closed.lastIndexOf(`.st-closed ${c} {`) > closed.indexOf(".st-dir-down .st-trend {"), c);
   assert.match(closed, /class="chip closed /);
   assert.doesNotMatch(closed, /MARKET CLOSED/, "no market status in the picture");
   assert.match(closed, /<span class="chip-label">Market closed</);

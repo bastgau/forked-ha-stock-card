@@ -331,7 +331,7 @@ export class StockCard extends HTMLElement {
     const pcts = quotes.filter((q) => !q.stale && (q.pct ?? null) !== null).map((q) => q.pct);
     const dayTrend = tots.length === 1 && tots[0].pct !== null ? trend(tots[0].pct) : pcts.length ? trend(pcts.reduce((a, b) => a + b, 0)) : "idle";
     // Trend: that of the latest session, which the icon's arrow keeps once the market is closed. Status: "closed" then,
-    // else the trend. It colours the icon, the strip and the pill (grey when closed), and stops the scene.
+    // else the trend. It colours the icon, the strip and the pill; closed, they and the scene are grey, and it stops.
     const arrow = dayTrend === "idle" ? "flat" : dayTrend;
     const status = known?.state === "closed" ? "closed" : arrow;
     const sub = [`${n} ${tn(this._hass, c, "quotes_lc", n)}`];
