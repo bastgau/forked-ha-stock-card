@@ -14,6 +14,9 @@ export const PERIODS = {
 };
 export const periodOf = (config) => (PERIODS[config?.history_period] ? config.history_period : "1d");
 export const HIST_REFRESH = 5 * 60000;
+// `change_period: 24h`: the price of 24 hours ago, or the first one known in the half hour after it.
+export const AGO_WINDOW = 864e5;
+export const AGO_TOLERANCE = 30 * 60000;
 // At most this many points per sparkline: history without statistics can hold thousands of states.
 export const MAX_POINTS = 240;
 

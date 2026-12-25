@@ -164,7 +164,8 @@ export const exchangesOf = (hass, config, quotes) => {
 
 // Everything a row shows, from a sensor and its configuration. `hist` (optional): its points over the period,
 // used for the change of a sensor that gives none (anything but Yahoo Finance).
-export const quoteOf = (hass, c, hist) => {
+// `ago` (with `change_period: 24h`): its price 24 hours ago, null when not known, which every change is then against.
+export const quoteOf = (hass, c, hist, ago) => {
   const s = hass.states[c.entity];
   if (!s) return { id: c.entity, missing: true, name: c.name || c.entity };
   const a = s.attributes || {};
@@ -185,7 +186,10 @@ export const quoteOf = (hass, c, hist) => {
   }
   // No change of the day: the change over the sparkline's period, from its first point.
   let periodic = false;
-  if (change === null && price !== null && hist?.length) {
+  if (ago !== undefined) {
+    change = ago !== null && price !== null ? price - ago : null;
+    pct = change !== null && ago ? (100 * change) / ago : null;
+  } else if (change === null && price !== null && hist?.length) {
     const first = hist[0].v;
     change = price - first;
     pct = first ? (100 * change) / first : null;
@@ -211,7 +215,7 @@ export const quoteOf = (hass, c, hist) => {
     pct,
     periodic,
     // The day of the session the change is of, when the sensor gives it (see markSessions).
-    session: yahoo || periodic ? null : sessionOf(hass, a.regular_market_time),
+    session: yahoo || periodic || ago !== undefined ? null : sessionOf(hass, a.regular_market_time),
     market: MARKET_STATES[String(marketState || "").toUpperCase()] || null,
     marketEntity,
     available: price !== null,

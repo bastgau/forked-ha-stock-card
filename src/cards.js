@@ -4,7 +4,7 @@
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
 import { dayOf, exchangesOf, lastUpdate, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
-import { HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
+import { AGO_TOLERANCE, AGO_WINDOW, HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_LONG_STYLE, BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
 
 // Instance counter: unique SVG ids for each card on a page.
@@ -75,6 +75,7 @@ export class StockCard extends HTMLElement {
     if (config.initial_investment !== undefined && !["string", "number"].includes(typeof config.initial_investment))
       throw new Error("initial_investment must be a sensor or an amount");
     if (config.last_update !== undefined && typeof config.last_update !== "string") throw new Error("last_update must be a sensor");
+    if (config.change_period !== undefined && config.change_period !== "24h") throw new Error("change_period must be 24h");
     if (config.exchange_rates !== undefined && (typeof config.exchange_rates !== "object" || Array.isArray(config.exchange_rates)))
       throw new Error("exchange_rates must be a mapping of currencies to rates");
     this._config = config;
@@ -213,7 +214,8 @@ export class StockCard extends HTMLElement {
   _quotes() {
     const configs = quoteConfigs(this._hass, this._config);
     const hist = this._config.show_history !== false ? this._history(configs.map((c) => c.entity)) : null;
-    const quotes = configs.map((c) => ({ ...quoteOf(this._hass, c, hist?.[c.entity]), points: hist?.[c.entity] ?? null }));
+    const ago = this._config.change_period ? this._pricesAgo(configs.map((c) => c.entity)) : null;
+    const quotes = configs.map((c) => ({ ...quoteOf(this._hass, c, hist?.[c.entity], ago ? (ago[c.entity] ?? null) : undefined), points: hist?.[c.entity] ?? null }));
     this._session = markSessions(quotes);
     const by = SORTS.includes(this._sort) ? this._sort : SORTS.includes(this._config.sort_by) ? this._config.sort_by : "name";
     this._sortUsed = by;
@@ -278,6 +280,34 @@ export class StockCard extends HTMLElement {
         return [id, v !== null && pts.length ? [...pts, { t: this._histEnd, v }] : pts];
       }),
     );
+  }
+
+  // The prices of 24 hours ago ({ entity: price }), from the recorder's states: the one in force at that time comes
+  // first. Fetched again every 5 minutes; a failed fetch keeps the last ones.
+  _pricesAgo(ids) {
+    const key = ids.join(",");
+    if (this._agoKey !== key) this._ago = {};
+    if (ids.length && this._hass.callWS && (this._agoKey !== key || Date.now() - this._agoAt > HIST_REFRESH)) {
+      this._agoKey = key;
+      this._agoAt = Date.now();
+      const start = this._agoAt - AGO_WINDOW;
+      this._hass
+        .callWS({
+          type: "history/history_during_period",
+          start_time: new Date(start).toISOString(),
+          end_time: new Date(start + AGO_TOLERANCE).toISOString(),
+          entity_ids: ids,
+          minimal_response: true,
+          no_attributes: true,
+        })
+        .then((h) => {
+          if (this._agoKey !== key) return;
+          this._ago = Object.fromEntries(ids.map((id) => [id, (h?.[id] || []).map((x) => num(x.s ?? x.state)).find((v) => v !== null) ?? null]));
+          this._update();
+        })
+        .catch(() => {});
+    }
+    return this._ago;
   }
 
   _spark(q, cls) {
@@ -414,8 +444,9 @@ export class StockCard extends HTMLElement {
       .join("")}</div>`;
   }
 
-  // What the day's change is of: "today", or the date of the latest session ("Fri, Dec 18") when it is past.
+  // What the day's change is of: "24 h" (`change_period`), "today", or the date of the latest session ("Fri, Dec 18") when it is past.
   _day() {
+    if (this._config.change_period) return this._t("period_1d");
     if (!this._session || this._session >= dayOf(this._hass)) return this._t("today");
     return new Intl.DateTimeFormat(this._loc(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${this._session}T00:00:00Z`));
   }

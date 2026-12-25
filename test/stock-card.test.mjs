@@ -741,3 +741,27 @@ test("every exchange closed: the icon keeps the trend of the last session", () =
   };
   assert.deepEqual([icon(103), icon(97), icon(100)], ["up", "down", "flat"]);
 });
+
+test("change_period: 24h: every change is against the price of 24 hours ago", async () => {
+  const crypto = (name, price) => ({ state: String(price), attributes: { friendly_name: name, symbol: name, quantity: 2, previous_close: 1, unit_of_measurement: "EUR" } });
+  const states = { "sensor.a_price": crypto("A", 110), "sensor.b_price": crypto("B", 45), "sensor.c_price": crypto("C", 10) };
+  const el = labelled(states, { change_period: "24h", show_history: false, sort_by: "change" });
+  const calls = [];
+  el._hass.callWS = async (msg) => {
+    calls.push(msg);
+    return { "sensor.a_price": [{ s: "100", lu: 1 }, { s: "105", lu: 2 }], "sensor.b_price": [{ s: "unavailable", lu: 1 }, { s: "50", lu: 2 }] };
+  };
+  let updates = 0;
+  el._update = () => updates++;
+  assert.match(el._row(el._quotes()[0]), /<div class="chg idle">—</, "not known yet: neither the close of the day before");
+  await new Promise((r) => setTimeout(r));
+  assert.equal(updates, 1);
+  const quotes = el._quotes();
+  assert.equal(calls.length, 1, "fetched once");
+  assert.equal(new Date(calls[0].end_time) - new Date(calls[0].start_time), 30 * 60000);
+  assert.ok(Math.abs(Date.now() - 864e5 - new Date(calls[0].start_time)) < 5000);
+  assert.deepEqual(plain(quotes.map((q) => [q.name, q.change, q.pct])), [["A", 10, 10], ["B", -5, -10], ["C", null, null]]);
+  const total = el._total(el._totals(quotes));
+  assert.match(total, /\+€10 \(\+3\.13%\) <span class="muted">24 h</, "2 × 10 - 2 × 5, against 320");
+  assert.throws(() => new StockCard().setConfig({ change_period: "7d" }), /change_period/);
+});
