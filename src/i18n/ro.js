@@ -23,6 +23,7 @@ export default {
   sort_value: "Valoarea poziției",
   total: "Total",
   amount: "Sumă",
+  up_to_date: "la zi",
   period_1d: "24 h",
   period_5d: "5 zile",
   period_1m: "1 lună",

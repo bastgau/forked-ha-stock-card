@@ -22,6 +22,7 @@ export default {
   sort_value: "Positionens værdi",
   total: "I alt",
   amount: "Beløb",
+  up_to_date: "opdateret",
   period_1d: "24 t",
   period_5d: "5 dage",
   period_1m: "1 måned",

@@ -24,6 +24,7 @@ export default {
   sort_value: "Vrednost pozicije",
   total: "Skupaj",
   amount: "Znesek",
+  up_to_date: "posodobljeno",
   period_1d: "24 h",
   period_5d: "5 dni",
   period_1m: "1 mesec",

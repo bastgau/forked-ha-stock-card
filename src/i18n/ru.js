@@ -24,6 +24,7 @@ export default {
   sort_value: "Стоимость позиции",
   total: "Итого",
   amount: "Сумма",
+  up_to_date: "актуально",
   period_1d: "24 ч",
   period_5d: "5 дней",
   period_1m: "1 месяц",

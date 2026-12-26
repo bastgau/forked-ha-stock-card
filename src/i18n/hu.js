@@ -22,6 +22,7 @@ export default {
   sort_value: "Pozíció értéke",
   total: "Összesen",
   amount: "Összeg",
+  up_to_date: "naprakész",
   period_1d: "24 ó",
   period_5d: "5 nap",
   period_1m: "1 hónap",

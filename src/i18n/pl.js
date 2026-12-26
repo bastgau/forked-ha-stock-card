@@ -24,6 +24,7 @@ export default {
   sort_value: "Wartość pozycji",
   total: "Razem",
   amount: "Kwota",
+  up_to_date: "aktualne",
   period_1d: "24 h",
   period_5d: "5 dni",
   period_1m: "1 miesiąc",

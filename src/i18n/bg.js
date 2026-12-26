@@ -22,6 +22,7 @@ export default {
   sort_value: "Стойност на позицията",
   total: "Общо",
   amount: "Сума",
+  up_to_date: "актуални",
   period_1d: "24 ч",
   period_5d: "5 дни",
   period_1m: "1 месец",

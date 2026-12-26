@@ -842,3 +842,28 @@ test("change_period: 48h: balances against their amount of 48 hours ago", async 
 test("mode and items_name are checked", () => {
   for (const [config, err] of [[{ mode: "other" }, /mode/], [{ items_name: 3 }, /items_name/]]) assert.throws(() => new StockCard().setConfig(config), err);
 });
+
+test("status: one green line when every site could be retrieved, else only the failed and late ones", () => {
+  const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
+  const card = (Cls, a, b, c) => {
+    const el = cashback(Cls, { a: [1, 1], b: [2, 2], c: [3, 3] });
+    el._config.entities = ["a", "b", "c"].map((k) => ({ entity: `sensor.${k}`, name: `Site ${k}`, status: `binary_sensor.${k}` }));
+    for (const [k, v] of Object.entries({ a, b, c })) if (v) el._hass.states[`binary_sensor.${k}`] = { state: v[0], attributes: { last_successful_request_date: ago(v[1]) } };
+    return el;
+  };
+  for (const Cls of [StockCard, StockMiniCard]) {
+    const html = card(Cls, ["off", 1], ["off", 2], ["off", 23])._render();
+    assert.match(html, /<div class="exchanges"><span class="exchange up"><span class="dot"><\/span>3 sites up to date<\/span><\/div>/);
+  }
+  const shown = (...v) => [...card(StockCard, ...v)._statuses().matchAll(/class="exchange (\w+)[^>]*data-entity="([^"]+)"[^>]*><span class="dot"><\/span>([^<]+)</g)].map((m) => m.slice(1));
+  assert.deepEqual(plain(shown(["off", 25], ["off", 1], ["on", 3])), [["down", "binary_sensor.c", "Site c"], ["mid", "binary_sensor.a", "Site a"]]);
+  assert.deepEqual(plain(shown(["unavailable", 1], null, ["off", 1])), [["mid", "binary_sensor.a", "Site a"], ["mid", "binary_sensor.b", "Site b"]]);
+  assert.equal(cashback(StockCard, { a: [1, 1] })._statuses(), "", "nothing without a status sensor");
+  // Late with time alone, with no new state.
+  const el = card(StockCard, ["off", 1], ["off", 1], ["off", 1]);
+  const before = el._signature();
+  assert.ok(sameSig(before, el._signature()));
+  el._hass.states["binary_sensor.a"].attributes.last_successful_request_date = ago(30);
+  assert.ok(!sameSig(before, el._signature()));
+  assert.throws(() => new StockCard().setConfig({ entities: [{ entity: "sensor.a", status: 3 }] }), /status/);
+});

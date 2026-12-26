@@ -2,7 +2,7 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
-import { dayOf, exchangesOf, isBalances, lastUpdate, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
+import { dayOf, exchangesOf, isBalances, lastUpdate, markSessions, marketEntities, quoteConfigs, quoteOf, statusesOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { AGO_HOURS, AGO_TOLERANCE, HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_LONG_STYLE, BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
@@ -68,6 +68,7 @@ export class StockCard extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     if (config.entities !== undefined && !Array.isArray(config.entities)) throw new Error("entities must be a list");
+    if (config.entities?.some((e) => e?.status !== undefined && typeof e.status !== "string")) throw new Error("status must be a sensor");
     if (config.label !== undefined && typeof config.label !== "string") throw new Error("label must be a string");
     if (config.market_states !== undefined && (typeof config.market_states !== "object" || Array.isArray(config.market_states)))
       throw new Error("market_states must be a mapping of exchanges to sensors");
@@ -113,6 +114,8 @@ export class StockCard extends HTMLElement {
     for (const c of quoteConfigs(h, this._config)) sig.push(h.states[c.entity]);
     // The exchange state sensors of `market_states`.
     for (const id of marketEntities(this._config)) sig.push(h.states[id]);
+    // The `status` sensors, and what they come to: a retrieval gets late with time alone.
+    for (const x of statusesOf(h, this._config)) sig.push(h.states[x.id], x.state);
     // The sensor of `initial_investment`.
     sig.push(h.states[this._config.initial_investment]);
     // The sensor of `last_update`.
@@ -462,6 +465,33 @@ export class StockCard extends HTMLElement {
       .join("")}</div>`;
   }
 
+  // Under the header: whether the figures could be retrieved, from the `status` sensors. One green line when they all
+  // were ("10 sites up to date"), else only the ones that failed (red) or are late (orange), each opening its sensor.
+  _statuses() {
+    const list = statusesOf(this._hass, this._config);
+    if (!list.length) return "";
+    const bad = [...list.filter((x) => x.state === "failed"), ...list.filter((x) => x.state === "late")];
+    const { items_name: items } = this._config;
+    if (!bad.length)
+      return `<div class="exchanges"><span class="exchange up"><span class="dot"></span>${esc([list.length, items, this._t("up_to_date")].filter(Boolean).join(" "))}</span></div>`;
+    const date = new Intl.DateTimeFormat(this._loc(), {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      ...(this._hass.config?.time_zone ? { timeZone: this._hass.config.time_zone } : {}),
+    });
+    return `<div class="exchanges">${bad
+      .map((x) => {
+        // The tooltip: the state in Home Assistant's words, and the last success.
+        const s = this._hass.states[x.id];
+        const state = s ? this._hass.formatEntityState?.(s) || s.state : this._t("unknown_entity");
+        const text = esc([`${x.name}: ${state}`, x.last && date.format(x.last)].filter(Boolean).join(" · "));
+        return `<span class="exchange ${x.state === "failed" ? "down" : "mid"} clickable" role="button" tabindex="0" data-key="${esc(x.id)}" data-entity="${esc(x.id)}" title="${text}" aria-label="${text}"><span class="dot"></span>${esc(x.name)}</span>`;
+      })
+      .join("")}</div>`;
+  }
+
   // What the day's change is of: "24 h" or "48 h" (`change_period`), the period (balances), "today", or the date of the latest session ("Fri, Dec 18") when it is past.
   _day() {
     // "24 h" in the card's language, with the hours of the option.
@@ -603,6 +633,7 @@ export class StockCard extends HTMLElement {
         ${this._header(quotes, tots, true)}
         <div class="content">
           ${this._exchanges(quotes)}
+          ${this._statuses()}
           ${this._total(tots)}
           <div>
             <div class="section-title">${esc(this._listName())}${quotes.length > 1 ? this._sortMenu(quotes) : ""}</div>
@@ -762,6 +793,7 @@ export class StockMiniCard extends StockCard {
         ${this._header(quotes, tots)}
         <div class="content">
           ${this._exchanges(quotes)}
+          ${this._statuses()}
           ${total}
           ${shown.map((q) => this._metric(q)).join("")}
           ${quotes.length > max ? `<div class="foot">${esc(this._t("more", { n: quotes.length - max }))}</div>` : ""}

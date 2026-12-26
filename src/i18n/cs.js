@@ -23,6 +23,7 @@ export default {
   sort_value: "Hodnota pozice",
   total: "Celkem",
   amount: "Částka",
+  up_to_date: "aktuální",
   period_1d: "24 h",
   period_5d: "5 dní",
   period_1m: "1 měsíc",

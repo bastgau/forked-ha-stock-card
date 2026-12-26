@@ -24,6 +24,7 @@ export default {
   sort_value: "Вартість позиції",
   total: "Усього",
   amount: "Сума",
+  up_to_date: "актуально",
   period_1d: "24 год",
   period_5d: "5 днів",
   period_1m: "1 місяць",

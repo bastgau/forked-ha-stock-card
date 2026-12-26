@@ -167,6 +167,20 @@ export const exchangesOf = (hass, config, quotes) => {
     }));
 };
 
+// The `status` sensors of the `entities` (binary sensors of class "problem", on when the last retrieval failed):
+// { id, name, state, last }. The state is "failed", "late" (sensor missing or unavailable, or no success since a day,
+// after its `last_successful_request_date`) or "ok"; `last` is the date of that success, null when not known.
+export const statusesOf = (hass, config) =>
+  quoteConfigs(hass, config)
+    .filter((c) => c.status)
+    .map((c) => {
+      const s = hass.states[c.status];
+      const time = Date.parse(s?.attributes?.last_successful_request_date ?? "");
+      const last = Number.isNaN(time) ? null : new Date(time);
+      const state = s?.state === "on" ? "failed" : s?.state !== "off" || (last && Date.now() - last > 864e5) ? "late" : "ok";
+      return { id: c.status, name: c.name || quoteOf(hass, c).name, state, last };
+    });
+
 // Everything a row shows, from a sensor and its configuration. `hist` (optional): its points over the period,
 // used for the change of a sensor that gives none (anything but Yahoo Finance).
 // `ago` (with `change_period`): its price 24 or 48 hours ago, null when not known, which every change is then against.

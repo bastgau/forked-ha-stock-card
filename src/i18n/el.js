@@ -22,6 +22,7 @@ export default {
   sort_value: "Αξία θέσης",
   total: "Σύνολο",
   amount: "Ποσό",
+  up_to_date: "ενημερωμένα",
   period_1d: "24 ώ",
   period_5d: "5 ημέρες",
   period_1m: "1 μήνας",

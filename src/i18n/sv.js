@@ -22,6 +22,7 @@ export default {
   sort_value: "Positionens värde",
   total: "Totalt",
   amount: "Belopp",
+  up_to_date: "uppdaterade",
   period_1d: "24 h",
   period_5d: "5 dagar",
   period_1m: "1 månad",

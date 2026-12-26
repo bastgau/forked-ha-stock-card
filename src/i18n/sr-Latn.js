@@ -23,6 +23,7 @@ export default {
   sort_value: "Vrednost pozicije",
   total: "Ukupno",
   amount: "Iznos",
+  up_to_date: "ažurno",
   period_1d: "24 h",
   period_5d: "5 dana",
   period_1m: "1 mesec",

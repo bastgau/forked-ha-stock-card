@@ -22,6 +22,7 @@ export default {
   sort_value: "Positionswert",
   total: "Gesamt",
   amount: "Betrag",
+  up_to_date: "aktuell",
   period_1d: "24 h",
   period_5d: "5 Tage",
   period_1m: "1 Monat",

@@ -22,6 +22,7 @@ export default {
   sort_value: "Valor de la posición",
   total: "Total",
   amount: "Importe",
+  up_to_date: "al día",
   period_1d: "24 h",
   period_5d: "5 días",
   period_1m: "1 mes",
