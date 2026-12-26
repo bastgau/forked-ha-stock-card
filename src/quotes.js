@@ -169,7 +169,7 @@ export const exchangesOf = (hass, config, quotes) => {
 
 // Everything a row shows, from a sensor and its configuration. `hist` (optional): its points over the period,
 // used for the change of a sensor that gives none (anything but Yahoo Finance).
-// `ago` (with `change_period: 24h`): its price 24 hours ago, null when not known, which every change is then against.
+// `ago` (with `change_period`): its price 24 or 48 hours ago, null when not known, which every change is then against.
 export const quoteOf = (hass, c, hist, ago) => {
   const s = hass.states[c.entity];
   if (!s) return { id: c.entity, missing: true, name: c.name || c.entity };

@@ -4,7 +4,7 @@
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
 import { dayOf, exchangesOf, isBalances, lastUpdate, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
-import { AGO_TOLERANCE, AGO_WINDOW, HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
+import { AGO_HOURS, AGO_TOLERANCE, HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_LONG_STYLE, BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
 
 // Instance counter: unique SVG ids for each card on a page.
@@ -75,10 +75,9 @@ export class StockCard extends HTMLElement {
     if (config.initial_investment !== undefined && !["string", "number"].includes(typeof config.initial_investment))
       throw new Error("initial_investment must be a sensor or an amount");
     if (config.last_update !== undefined && typeof config.last_update !== "string") throw new Error("last_update must be a sensor");
-    if (config.change_period !== undefined && config.change_period !== "24h") throw new Error("change_period must be 24h");
+    if (config.change_period !== undefined && !Object.hasOwn(AGO_HOURS, config.change_period)) throw new Error("change_period must be 24h or 48h");
     if (config.mode !== undefined && config.mode !== "balances") throw new Error("mode must be balances");
     if (config.items_name !== undefined && typeof config.items_name !== "string") throw new Error("items_name must be a string");
-    if (config.neutral !== undefined && typeof config.neutral !== "boolean") throw new Error("neutral must be true or false");
     if (config.exchange_rates !== undefined && (typeof config.exchange_rates !== "object" || Array.isArray(config.exchange_rates)))
       throw new Error("exchange_rates must be a mapping of currencies to rates");
     this._config = config;
@@ -236,7 +235,7 @@ export class StockCard extends HTMLElement {
   }
 
   _tick(id) {
-    const tk = this._config.neutral ? null : this._ticks[id];
+    const tk = this._ticks[id];
     return tk ? ` tick-${tk.dir}-${tk.n}` : "";
   }
 
@@ -286,15 +285,16 @@ export class StockCard extends HTMLElement {
     );
   }
 
-  // The prices of 24 hours ago ({ entity: price }), from the recorder's states: the one in force at that time comes
+  // The prices of 24 or 48 hours ago ({ entity: price }), from the recorder's states: the one in force at that time comes
   // first. Fetched again every 5 minutes; a failed fetch keeps the last ones.
   _pricesAgo(ids) {
-    const key = ids.join(",");
+    const hours = AGO_HOURS[this._config.change_period];
+    const key = `${hours}|${ids.join(",")}`;
     if (this._agoKey !== key) this._ago = {};
     if (ids.length && this._hass.callWS && (this._agoKey !== key || Date.now() - this._agoAt > HIST_REFRESH)) {
       this._agoKey = key;
       this._agoAt = Date.now();
-      const start = this._agoAt - AGO_WINDOW;
+      const start = this._agoAt - hours * 36e5;
       this._hass
         .callWS({
           type: "history/history_during_period",
@@ -316,18 +316,13 @@ export class StockCard extends HTMLElement {
 
   _spark(q, cls) {
     const p = PERIODS[periodOf(this._config)];
-    return spark(q.points, this._histEnd, p.window, p.step, cls, this._config.neutral ? "idle" : null);
+    return spark(q.points, this._histEnd, p.window, p.step, cls);
   }
 
   // Logo target: url option (http(s) only), else Yahoo Finance.
   _logoUrl() {
     const url = this._config.url;
     return /^https?:\/\//i.test(url || "") ? url : YAHOO_SITE;
-  }
-
-  // The colour of a move: green up, red down, always grey with `neutral` (a move that is neither good nor bad).
-  _tone(v) {
-    return this._config.neutral ? "idle" : trend(v);
   }
 
   // `long`: the drawing with more candles, for the full card.
@@ -344,8 +339,7 @@ export class StockCard extends HTMLElement {
     // Trend: that of the latest session, which the icon's arrow keeps once the market is closed. Status: "closed" then,
     // else the trend. It colours the icon, the strip and the pill; closed, they and the scene are grey, and it stops.
     const arrow = dayTrend === "idle" ? "flat" : dayTrend;
-    // With `neutral`, everything is grey but still moves.
-    const status = known?.state === "closed" ? "closed" : c.neutral ? "flat" : arrow;
+    const status = known?.state === "closed" ? "closed" : arrow;
     // The items are counted by their own name (`items_name`: "10 sites"); balances without one are not counted.
     const sub = c.items_name ? [`${n} ${c.items_name}`] : balances ? [] : [`${n} ${tn(this._hass, c, "quotes_lc", n)}`];
     const yahoo = quotes.some((q) => q.yahoo);
@@ -395,7 +389,7 @@ export class StockCard extends HTMLElement {
     const night = stIsNight(this._hass, c) ? " night" : "";
     const strip = status === "up" ? "g-tickup" : status === "down" ? "g-tickdown" : "g-tick";
     return `
-      <div class="banner st-${status} st-dir-${dir}${c.neutral ? " st-neutral" : ""}${night}">
+      <div class="banner st-${status} st-dir-${dir}${night}">
         ${scene}
         <div class="st-ground ${strip}" aria-hidden="true"></div>
         <div class="htext">
@@ -468,9 +462,10 @@ export class StockCard extends HTMLElement {
       .join("")}</div>`;
   }
 
-  // What the day's change is of: "24 h" (`change_period`), the period (balances), "today", or the date of the latest session ("Fri, Dec 18") when it is past.
+  // What the day's change is of: "24 h" or "48 h" (`change_period`), the period (balances), "today", or the date of the latest session ("Fri, Dec 18") when it is past.
   _day() {
-    if (this._config.change_period) return this._t("period_1d");
+    // "24 h" in the card's language, with the hours of the option.
+    if (this._config.change_period) return this._t("period_1d").replace("24", AGO_HOURS[this._config.change_period]);
     if (isBalances(this._config)) return this._t(`period_${periodOf(this._config)}`);
     if (!this._session || this._session >= dayOf(this._hass)) return this._t("today");
     return new Intl.DateTimeFormat(this._loc(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${this._session}T00:00:00Z`));
@@ -484,16 +479,16 @@ export class StockCard extends HTMLElement {
       .map((tot) => {
         const parts = [];
         const moved = isBalances(this._config) ? esc(this._moved(tot.change, tot.unit)) : null;
-        if (moved) parts.push(`<span class="chg ${this._tone(tot.change)}">${moved}</span>`);
+        if (moved) parts.push(`<span class="chg ${trend(tot.change)}">${moved}</span>`);
         else if (moved === null && tot.change !== null)
           parts.push(
-            `<span class="chg ${this._tone(tot.change)}">${esc(fmtMoney(tot.change, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(fmtPct(tot.pct, loc))}) <span class="muted">${esc(
+            `<span class="chg ${trend(tot.change)}">${esc(fmtMoney(tot.change, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(fmtPct(tot.pct, loc))}) <span class="muted">${esc(
               this._day(),
             )}</span></span>`,
           );
         if (tot.gain !== null)
           parts.push(
-            `<span class="chg ${this._tone(tot.gain)}"><span class="muted">${esc(this._t("gain"))}</span> ${esc(fmtMoney(tot.gain, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(
+            `<span class="chg ${trend(tot.gain)}"><span class="muted">${esc(this._t("gain"))}</span> ${esc(fmtMoney(tot.gain, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(
               fmtPct(tot.gainPct, loc),
             )})</span>`,
           );
@@ -558,7 +553,7 @@ export class StockCard extends HTMLElement {
 
   // The colour of a quote's change: grey for the one of an earlier session.
   _trend(q) {
-    return q.stale ? "idle" : this._tone(q.change ?? q.pct);
+    return q.stale ? "idle" : trend(q.change ?? q.pct);
   }
 
   _row(q) {
@@ -575,7 +570,7 @@ export class StockCard extends HTMLElement {
     // A balance is its own value, already at the end of the row.
     if (q.value !== null && !q.balance) subHtml.push(esc(fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })));
     // The gain of the position in percent, in the colour of its sign (its amount is in the total only).
-    if ((q.gainPct ?? null) !== null) subHtml.push(`<span class="gain ${this._tone(q.gain)}">${esc(fmtPct(q.gainPct, this._loc()))}</span>`);
+    if ((q.gainPct ?? null) !== null) subHtml.push(`<span class="gain ${trend(q.gain)}">${esc(fmtPct(q.gainPct, this._loc()))}</span>`);
     if (!q.available) subHtml.push(esc(this._t("unavailable")));
     const cls = this._trend(q);
     const change = this._change(q);
@@ -758,7 +753,7 @@ export class StockMiniCard extends StockCard {
                   tot.noRate ? ` · ${esc(this._t("no_rate", { to: targetCurrency(this._config) }))}` : ""
                 }</span><span><b>${esc(
                   fmtMoney(tot.value, tot.unit, loc, { decimals: this._config.decimals }),
-                )}</b>${moved(tot) ? ` <span class="chg ${this._tone(tot.change)}">${esc(moved(tot))}</span>` : ""}</span></div>`,
+                )}</b>${moved(tot) ? ` <span class="chg ${trend(tot.change)}">${esc(moved(tot))}</span>` : ""}</span></div>`,
             )
             .join("")
         : "";

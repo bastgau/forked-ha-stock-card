@@ -341,7 +341,7 @@ test("illustrated header: status colours the icon and the strip, night follows t
   assert.match(closed, /class="logo closed"/);
   assert.match(closed, /g-tick"/, "a grey strip");
   assert.match(closed, /class="banner st-closed /, "the picture stands still, in greys");
-  for (const c of ["line.st-cu", "rect.st-cu", "line.st-cd", "rect.st-cd", ".st-trend"]) assert.ok(closed.lastIndexOf(`:is(.st-closed, .st-neutral) ${c} {`) > closed.indexOf(".st-dir-down .st-trend {"), c);
+  for (const c of ["line.st-cu", "rect.st-cu", "line.st-cd", "rect.st-cd", ".st-trend"]) assert.ok(closed.lastIndexOf(`.st-closed ${c} {`) > closed.indexOf(".st-dir-down .st-trend {"), c);
   assert.match(closed, /class="chip closed /);
   assert.doesNotMatch(closed, /MARKET CLOSED/, "no market status in the picture");
   assert.match(closed, /<span class="chip-label">Market closed</);
@@ -821,18 +821,24 @@ test("mode: balances: a total that has not moved shows no change; the mini card"
   assert.doesNotMatch(html, /%</);
 });
 
-test("neutral: moves in grey, with the arrow of the trend", () => {
-  const el = cashback(StockCard, { a: [3, 5], b: [2, 1] }, { neutral: true });
-  const html = el._render().replace(/<style>[\s\S]*?<\/style>/g, "");
-  assert.match(html, /class="logo flat"/);
-  assert.ok(html.includes(ICONS.down));
-  assert.match(html, /class="banner st-flat st-dir-down st-neutral/);
-  assert.match(html, /class="st-ground g-tick"/);
-  assert.match(html, /<div class="chg idle">-2\.00 €/);
-  assert.match(html, /class="spark idle"/);
-  assert.doesNotMatch(html, /class="[^"]*(?<!-)\b(up|down)\b|st-t[ud]"/);
+test("change_period: 48h: balances against their amount of 48 hours ago", async () => {
+  const el = cashback(StockCard, { a: [3, 1], b: [2, 9] }, { change_period: "48h" });
+  const calls = [];
+  el._hass.callWS = async (msg) => {
+    calls.push(msg);
+    return { "sensor.a": [{ s: "2.5", lu: 1 }], "sensor.b": [{ s: "2", lu: 1 }] };
+  };
+  el._update = () => {};
+  el._quotes();
+  await new Promise((r) => setTimeout(r));
+  assert.ok(Math.abs(Date.now() - 2 * 864e5 - new Date(calls[0].start_time)) < 5000);
+  const quotes = el._quotes();
+  assert.match(el._row(quotes[0]), /<div class="chg up">\+0\.50 € · 48 h</);
+  assert.doesNotMatch(el._row(quotes[1]), /class="chg/, "the same as 48 hours ago");
+  assert.match(el._total(el._totals(quotes)), /<span class="chg up">\+0\.50 € · 48 h</);
+  assert.doesNotThrow(() => new StockCard().setConfig({ change_period: "48h" }));
 });
 
-test("mode, items_name and neutral are checked", () => {
-  for (const [config, err] of [[{ mode: "other" }, /mode/], [{ items_name: 3 }, /items_name/], [{ neutral: "yes" }, /neutral/]]) assert.throws(() => new StockCard().setConfig(config), err);
+test("mode and items_name are checked", () => {
+  for (const [config, err] of [[{ mode: "other" }, /mode/], [{ items_name: 3 }, /items_name/]]) assert.throws(() => new StockCard().setConfig(config), err);
 });
