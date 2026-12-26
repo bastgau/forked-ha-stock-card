@@ -21,6 +21,8 @@ export default {
   sort_name: "Назив",
   sort_change: "Промена",
   sort_value: "Вредност позиције",
+  total: "Укупно",
+  amount: "Износ",
   period_1d: "24 ч",
   period_5d: "5 дана",
   period_1m: "1 месец",

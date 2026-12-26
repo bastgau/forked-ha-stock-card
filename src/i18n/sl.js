@@ -22,6 +22,8 @@ export default {
   sort_name: "Ime",
   sort_change: "Sprememba",
   sort_value: "Vrednost pozicije",
+  total: "Skupaj",
+  amount: "Znesek",
   period_1d: "24 h",
   period_5d: "5 dni",
   period_1m: "1 mesec",

@@ -22,6 +22,8 @@ export default {
   sort_name: "Назва",
   sort_change: "Зміна",
   sort_value: "Вартість позиції",
+  total: "Усього",
+  amount: "Сума",
   period_1d: "24 год",
   period_5d: "5 днів",
   period_1m: "1 місяць",

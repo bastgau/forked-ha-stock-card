@@ -54,6 +54,10 @@ export const cleanName = (name, replace) => {
   return out.replace(/\s+/g, " ").trim() || String(name ?? "");
 };
 
+// `mode: balances`: each sensor is an amount of money (a cashback, an account), not the price of something held. It
+// counts once in the total, and its change is an amount, over the period of the sparklines.
+export const isBalances = (config) => config?.mode === "balances";
+
 // The configured quotes: `entities` (entity ids, or objects with entity, name, quantity, purchase_price),
 // else the sensors of `label`, else every Yahoo Finance sensor. Duplicates are kept once.
 // `name_replace` is handed to each quote for its automatic name.
@@ -70,6 +74,7 @@ export const quoteConfigs = (hass, config) => {
     if (config.name_replace) c.name_replace = config.name_replace;
     if (fromLabel) c.from_label = true;
     if (config.market_states) c.market_states = config.market_states;
+    if (isBalances(config)) c.balance = true;
     out.push(c);
   }
   return out;
@@ -172,9 +177,9 @@ export const quoteOf = (hass, c, hist, ago) => {
   const yahoo = isYahoo(hass, c.entity);
   const price = num(s.state) ?? num(a.regularMarketPrice);
   const unit = a.unit_of_measurement || a.currency || a.currencySymbol || "";
-  let change = num(a.regularMarketChange ?? a.change);
-  let pct = num(a.regularMarketChangePercent ?? a.change_percent ?? a.changePercent ?? a.regular_market_change_percent);
-  const prev = num(a.regularMarketPreviousClose ?? a.previous_close);
+  let change = c.balance ? null : num(a.regularMarketChange ?? a.change);
+  let pct = c.balance ? null : num(a.regularMarketChangePercent ?? a.change_percent ?? a.changePercent ?? a.regular_market_change_percent);
+  const prev = c.balance ? null : num(a.regularMarketPreviousClose ?? a.previous_close);
   // Previous close known: the change follows the live price (the state may be newer than the change attributes).
   if (prev && price !== null && change === null) change = price - prev;
   if (change !== null && pct === null && price !== null && price - change) pct = (100 * change) / (price - change);
@@ -195,15 +200,20 @@ export const quoteOf = (hass, c, hist, ago) => {
     pct = first ? (100 * change) / first : null;
     periodic = true;
   }
+  // A balance moves by whole cents: less is the rounding of the recorder's means.
+  if (c.balance && change !== null) {
+    change = Math.round(change * 100) / 100 || 0;
+    if (!change) pct = 0;
+  }
   // Not Yahoo Finance: the state of the exchange the quote is listed on, from a sensor of `market_states`.
   const marketEntity = yahoo ? null : marketSensorOf(c.market_states, a);
   const marketState = yahoo ? a.marketState : hass.states[marketEntity]?.state;
   const symbol = a.symbol || (yahoo ? c.entity.replace(/^sensor\.yahoofinance_/, "").toUpperCase() : "");
   const name = c.name || cleanName(a.shortName || a.longName || a.friendly_name, c.name_replace) || symbol || c.entity;
   const heldQty = c.from_label ? num(a.quantity) : null;
-  const qty = num(c.quantity) ?? heldQty;
+  const qty = c.balance ? 1 : (num(c.quantity) ?? heldQty);
   const invested = c.from_label && heldQty ? num(a.initial_investment) : null;
-  const cost = num(c.purchase_price) ?? (invested !== null ? invested / heldQty : null);
+  const cost = c.balance ? null : (num(c.purchase_price) ?? (invested !== null ? invested / heldQty : null));
   return {
     id: c.entity,
     yahoo,
@@ -214,6 +224,7 @@ export const quoteOf = (hass, c, hist, ago) => {
     change,
     pct,
     periodic,
+    balance: !!c.balance,
     // The day of the session the change is of, when the sensor gives it (see markSessions).
     session: yahoo || periodic || ago !== undefined ? null : sessionOf(hass, a.regular_market_time),
     market: MARKET_STATES[String(marketState || "").toUpperCase()] || null,

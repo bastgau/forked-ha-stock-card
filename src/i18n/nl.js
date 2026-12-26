@@ -20,6 +20,8 @@ export default {
   sort_name: "Naam",
   sort_change: "Verandering",
   sort_value: "Waarde van de positie",
+  total: "Totaal",
+  amount: "Bedrag",
   period_1d: "24 u",
   period_5d: "5 dagen",
   period_1m: "1 maand",

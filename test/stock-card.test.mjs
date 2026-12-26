@@ -341,7 +341,7 @@ test("illustrated header: status colours the icon and the strip, night follows t
   assert.match(closed, /class="logo closed"/);
   assert.match(closed, /g-tick"/, "a grey strip");
   assert.match(closed, /class="banner st-closed /, "the picture stands still, in greys");
-  for (const c of ["line.st-cu", "rect.st-cu", "line.st-cd", "rect.st-cd", ".st-trend"]) assert.ok(closed.lastIndexOf(`.st-closed ${c} {`) > closed.indexOf(".st-dir-down .st-trend {"), c);
+  for (const c of ["line.st-cu", "rect.st-cu", "line.st-cd", "rect.st-cd", ".st-trend"]) assert.ok(closed.lastIndexOf(`:is(.st-closed, .st-neutral) ${c} {`) > closed.indexOf(".st-dir-down .st-trend {"), c);
   assert.match(closed, /class="chip closed /);
   assert.doesNotMatch(closed, /MARKET CLOSED/, "no market status in the picture");
   assert.match(closed, /<span class="chip-label">Market closed</);
@@ -770,4 +770,69 @@ test("change_period: 24h: every change is against the price of 24 hours ago", as
   const total = el._total(el._totals(quotes));
   assert.match(total, /\+€10 \(\+3\.13%\) <span class="muted">24 h</, "2 × 10 - 2 × 5, against 320");
   assert.throws(() => new StockCard().setConfig({ change_period: "7d" }), /change_period/);
+});
+
+// Amounts of cashback sites, whose history starts at the second figure.
+const cashback = (Cls, amounts, config = {}) => {
+  const states = Object.fromEntries(Object.entries(amounts).map(([k, [now]]) => [`sensor.${k}`, { state: String(now), last_updated: "2026-12-26T10:00:00+00:00", attributes: { friendly_name: `Cashback ${k}`, unit_of_measurement: "€" } }]));
+  const el = make(Cls, states, { mode: "balances", items_name: "sites", title: "Pending", decimals: 2, history_period: "1m", sort_by: "value", entities: Object.keys(amounts).map((k) => ({ entity: `sensor.${k}`, name: k })), ...config });
+  el._histEnd = Date.now();
+  el._history = () => Object.fromEntries(Object.entries(amounts).map(([k, [now, before]]) => [`sensor.${k}`, before === undefined ? [] : [{ t: Date.now() - 1e6, v: before }, { t: Date.now(), v: Number.isFinite(now) ? now : before }]]));
+  return el;
+};
+
+test("mode: balances: amounts and their total, with the change over the period only where there is one", () => {
+  const amounts = { alpha: [0, 0], beta: [40.87, 30.67], gamma: [12.33, 12.331], delta: [5, 7.5], epsilon: ["unavailable", 3] };
+  const el = cashback(StockCard, amounts);
+  const quotes = el._quotes();
+  assert.deepEqual(plain(quotes.map((q) => [q.name, q.value, q.change])), [["beta", 40.87, 10.2], ["gamma", 12.33, 0], ["delta", 5, -2.5], ["alpha", 0, 0], ["epsilon", null, null]]);
+  const [tot] = el._totals(quotes);
+  assert.equal(tot.change, 7.7);
+  const total = el._total([tot]);
+  assert.match(total, /<\/svg>Total</);
+  assert.match(total, /<div class="v">58\.20 €</);
+  assert.match(total, /<span class="chg up">\+7\.70 € · 1 month</);
+  const [beta, gamma, delta, alpha, epsilon] = quotes.map((q) => el._row(q));
+  assert.match(beta, /<div class="chg up">\+10\.20 € · 1 month</);
+  assert.equal(beta.match(/>40\.87 €</g).length, 1, "the amount once");
+  assert.match(delta, /<div class="chg down">-2\.50 € · 1 month</);
+  assert.doesNotMatch(gamma + alpha + epsilon, /class="chg/);
+  assert.match(alpha, />0\.00 €</, "listed at 0 too");
+  assert.match(epsilon, /Unavailable/);
+  const html = el._render().replace(/<style>[\s\S]*?<\/style>/g, "");
+  assert.match(html, />5 sites</);
+  assert.match(html, /class="section-title">Sites</);
+  assert.match(html, /<option value="value" selected>Amount</);
+  assert.match(html, /<span class="logo up"/, "nothing to open without a url");
+  assert.match(html, /class="chip idle updated"/);
+  assert.match(html, />beta <tspan class="st-tu">40\.87€</);
+  assert.doesNotMatch(html, /AAPL|Yahoo Finance"|%\)|NaN|undefined/);
+  assert.match(cashback(StockCard, amounts, { url: "https://example.com" })._render(), /<a class="logo up" href="https:\/\/example\.com"/);
+  assert.deepEqual(plain(cashback(StockCard, amounts, { sort_by: "change" })._quotes().map((q) => q.name)), ["beta", "alpha", "gamma", "delta", "epsilon"], "by amount");
+});
+
+test("mode: balances: a total that has not moved shows no change; the mini card", () => {
+  const still = cashback(StockCard, { a: [3, 2.9], b: [2, 2.1] });
+  assert.doesNotMatch(still._total(still._totals(still._quotes())), /class="chg/);
+  const html = cashback(StockMiniCard, { a: [3, 1], b: [0, 0] })._render();
+  assert.match(html, />Total<\/span><span><b>3\.00 €<\/b> <span class="chg up">\+2\.00 € · 1 month</);
+  assert.match(html, /<span class="chg">\+2\.00 €</);
+  assert.match(html, /<span class="chg"><\/span>/);
+  assert.doesNotMatch(html, /%</);
+});
+
+test("neutral: moves in grey, with the arrow of the trend", () => {
+  const el = cashback(StockCard, { a: [3, 5], b: [2, 1] }, { neutral: true });
+  const html = el._render().replace(/<style>[\s\S]*?<\/style>/g, "");
+  assert.match(html, /class="logo flat"/);
+  assert.ok(html.includes(ICONS.down));
+  assert.match(html, /class="banner st-flat st-dir-down st-neutral/);
+  assert.match(html, /class="st-ground g-tick"/);
+  assert.match(html, /<div class="chg idle">-2\.00 €/);
+  assert.match(html, /class="spark idle"/);
+  assert.doesNotMatch(html, /class="[^"]*(?<!-)\b(up|down)\b|st-t[ud]"/);
+});
+
+test("mode, items_name and neutral are checked", () => {
+  for (const [config, err] of [[{ mode: "other" }, /mode/], [{ items_name: 3 }, /items_name/], [{ neutral: "yes" }, /neutral/]]) assert.throws(() => new StockCard().setConfig(config), err);
 });

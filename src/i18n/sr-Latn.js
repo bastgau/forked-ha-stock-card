@@ -21,6 +21,8 @@ export default {
   sort_name: "Naziv",
   sort_change: "Promena",
   sort_value: "Vrednost pozicije",
+  total: "Ukupno",
+  amount: "Iznos",
   period_1d: "24 h",
   period_5d: "5 dana",
   period_1m: "1 mesec",

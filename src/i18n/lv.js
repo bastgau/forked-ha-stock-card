@@ -21,6 +21,8 @@ export default {
   sort_name: "Nosaukums",
   sort_change: "Izmaiņa",
   sort_value: "Pozīcijas vērtība",
+  total: "Kopā",
+  amount: "Summa",
   period_1d: "24 h",
   period_5d: "5 dienas",
   period_1m: "1 mēnesis",

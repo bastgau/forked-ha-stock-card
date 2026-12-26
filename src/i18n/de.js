@@ -20,6 +20,8 @@ export default {
   sort_name: "Name",
   sort_change: "Veränderung",
   sort_value: "Positionswert",
+  total: "Gesamt",
+  amount: "Betrag",
   period_1d: "24 h",
   period_5d: "5 Tage",
   period_1m: "1 Monat",

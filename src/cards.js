@@ -2,7 +2,7 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS, IMG_YAHOO, YAHOO_SITE, esc, fmtLang, fmtMoney, fmtPct, isIso, morph, num, sameSig, svgIcon, t, tn, trend } from "./core.js";
-import { dayOf, exchangesOf, lastUpdate, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
+import { dayOf, exchangesOf, isBalances, lastUpdate, markSessions, marketEntities, quoteConfigs, quoteOf } from "./quotes.js";
 import { SORTS, marketOf, rateEntities, sortLabel, sortQuotes, targetCurrency, totals } from "./currency-conversion-portfolio.js";
 import { AGO_TOLERANCE, AGO_WINDOW, HIST_REFRESH, PERIODS, downsample, periodOf, spark, stIsNight, stSceneSvg } from "./sparklines.js";
 import { BANNER_LONG_STYLE, BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
@@ -76,6 +76,9 @@ export class StockCard extends HTMLElement {
       throw new Error("initial_investment must be a sensor or an amount");
     if (config.last_update !== undefined && typeof config.last_update !== "string") throw new Error("last_update must be a sensor");
     if (config.change_period !== undefined && config.change_period !== "24h") throw new Error("change_period must be 24h");
+    if (config.mode !== undefined && config.mode !== "balances") throw new Error("mode must be balances");
+    if (config.items_name !== undefined && typeof config.items_name !== "string") throw new Error("items_name must be a string");
+    if (config.neutral !== undefined && typeof config.neutral !== "boolean") throw new Error("neutral must be true or false");
     if (config.exchange_rates !== undefined && (typeof config.exchange_rates !== "object" || Array.isArray(config.exchange_rates)))
       throw new Error("exchange_rates must be a mapping of currencies to rates");
     this._config = config;
@@ -213,7 +216,8 @@ export class StockCard extends HTMLElement {
   // The quotes, with their sparkline points, in the order picked (sort menu, else sort_by, else by name).
   _quotes() {
     const configs = quoteConfigs(this._hass, this._config);
-    const hist = this._config.show_history !== false ? this._history(configs.map((c) => c.entity)) : null;
+    // Balances take their change from the history, even with no sparkline.
+    const hist = this._config.show_history !== false || isBalances(this._config) ? this._history(configs.map((c) => c.entity)) : null;
     const ago = this._config.change_period ? this._pricesAgo(configs.map((c) => c.entity)) : null;
     const quotes = configs.map((c) => ({ ...quoteOf(this._hass, c, hist?.[c.entity], ago ? (ago[c.entity] ?? null) : undefined), points: hist?.[c.entity] ?? null }));
     this._session = markSessions(quotes);
@@ -232,7 +236,7 @@ export class StockCard extends HTMLElement {
   }
 
   _tick(id) {
-    const tk = this._ticks[id];
+    const tk = this._config.neutral ? null : this._ticks[id];
     return tk ? ` tick-${tk.dir}-${tk.n}` : "";
   }
 
@@ -312,13 +316,18 @@ export class StockCard extends HTMLElement {
 
   _spark(q, cls) {
     const p = PERIODS[periodOf(this._config)];
-    return spark(q.points, this._histEnd, p.window, p.step, cls);
+    return spark(q.points, this._histEnd, p.window, p.step, cls, this._config.neutral ? "idle" : null);
   }
 
   // Logo target: url option (http(s) only), else Yahoo Finance.
   _logoUrl() {
     const url = this._config.url;
     return /^https?:\/\//i.test(url || "") ? url : YAHOO_SITE;
+  }
+
+  // The colour of a move: green up, red down, always grey with `neutral` (a move that is neither good nor bad).
+  _tone(v) {
+    return this._config.neutral ? "idle" : trend(v);
   }
 
   // `long`: the drawing with more candles, for the full card.
@@ -329,29 +338,38 @@ export class StockCard extends HTMLElement {
     const market = c.show_market_state !== false ? known : null;
     // The day's move of the portfolio, else of the quotes on average: those of the latest session.
     const pcts = quotes.filter((q) => !q.stale && (q.pct ?? null) !== null).map((q) => q.pct);
-    const dayTrend = tots.length === 1 && tots[0].pct !== null ? trend(tots[0].pct) : pcts.length ? trend(pcts.reduce((a, b) => a + b, 0)) : "idle";
+    const balances = isBalances(c);
+    const move = tots.length === 1 ? (balances ? tots[0].change : tots[0].pct) : null;
+    const dayTrend = move !== null ? trend(move) : pcts.length ? trend(pcts.reduce((a, b) => a + b, 0)) : "idle";
     // Trend: that of the latest session, which the icon's arrow keeps once the market is closed. Status: "closed" then,
     // else the trend. It colours the icon, the strip and the pill; closed, they and the scene are grey, and it stops.
     const arrow = dayTrend === "idle" ? "flat" : dayTrend;
-    const status = known?.state === "closed" ? "closed" : arrow;
-    const sub = [`${n} ${tn(this._hass, c, "quotes_lc", n)}`];
+    // With `neutral`, everything is grey but still moves.
+    const status = known?.state === "closed" ? "closed" : c.neutral ? "flat" : arrow;
+    // The items are counted by their own name (`items_name`: "10 sites"); balances without one are not counted.
+    const sub = c.items_name ? [`${n} ${c.items_name}`] : balances ? [] : [`${n} ${tn(this._hass, c, "quotes_lc", n)}`];
     const yahoo = quotes.some((q) => q.yahoo);
     if (yahoo) sub.push("Yahoo Finance");
     // The status pill, in the icon's colour: the market's state, else (no market sensor, or hidden) the day's move,
     // unless the card shows the total of the portfolio, where that move belongs (even while it is not known yet).
     const dayPct = tots.length === 1 && tots[0].pct !== null ? tots[0].pct : pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : null;
     const inTotal = c.show_total !== false && tots.length > 0;
-    const chipText = market ? esc(this._t(`market_${market.state}`)) : dayPct === null || inTotal ? "" : esc(fmtPct(dayPct, this._loc()));
+    const chipText = market ? esc(this._t(`market_${market.state}`)) : dayPct === null || inTotal || balances ? "" : esc(fmtPct(dayPct, this._loc()));
     const chipEntity = market ? ` clickable" role="button" tabindex="0" data-entity="${esc(market.id)}"` : '"';
     // Not above the line of the exchanges, which tells more, the day's move being in the total: a neutral pill then gives
     // the time of the last update.
     const exchanges = this._exchanges(quotes);
     const title = esc(c.title || this._t("title_default"));
-    const logo = `<a class="logo ${status}" href="${esc(this._logoUrl())}" target="_blank" rel="noopener noreferrer" title="${title}" aria-label="${title}">${svgIcon(ICONS[arrow])}${yahoo ? `<img class="brand" src="${IMG_YAHOO}" alt="Yahoo Finance">` : ""}</a>`;
+    const face = `${svgIcon(ICONS[arrow])}${yahoo ? `<img class="brand" src="${IMG_YAHOO}" alt="Yahoo Finance">` : ""}`;
+    // Balances have nothing to open on Yahoo Finance: a link only with their own `url`.
+    const logo =
+      balances && !/^https?:\/\//i.test(c.url || "")
+        ? `<span class="logo ${status}" aria-hidden="true">${face}</span>`
+        : `<a class="logo ${status}" href="${esc(this._logoUrl())}" target="_blank" rel="noopener noreferrer" title="${title}" aria-label="${title}">${face}</a>`;
     const chip = chipText && !exchanges
       ? `<span class="chip ${status}${chipEntity} title="${chipText}" aria-label="${chipText}"><span class="dot"></span><span class="chip-label">${chipText}</span></span>`
       : this._updated(quotes);
-    const subText = `<div class="sub" title="${esc(sub.join(" · "))}">${esc(sub.join(" · "))}</div>`;
+    const subText = !sub.length ? "" : `<div class="sub" title="${esc(sub.join(" · "))}">${esc(sub.join(" · "))}</div>`;
     if (c.illustration === false)
       return `
       <div class="header">
@@ -362,14 +380,14 @@ export class StockCard extends HTMLElement {
         </div>
         ${this._zoomButton()}
       </div>`;
-    // The ticker tape scrolls the card's own quotes and their day change.
+    // The ticker tape scrolls the card's own quotes and their day change, or the balances and their amount.
     const loc = this._loc();
     const tape = quotes
-      .filter((q) => !q.missing && (q.pct !== null || q.change !== null))
+      .filter((q) => !q.missing && (balances ? q.available : q.pct !== null || q.change !== null))
       .slice(0, 12)
       .map((q) => {
-        const label = String(this._label(q)).slice(0, c.show_symbol === false ? 16 : 10);
-        const v = q.pct !== null ? fmtPct(q.pct, loc) : fmtMoney(q.change, "", loc, { decimals: c.decimals, sign: true });
+        const label = String(this._label(q)).slice(0, balances || c.show_symbol === false ? 16 : 10);
+        const v = balances ? this._price(q) : q.pct !== null ? fmtPct(q.pct, loc) : fmtMoney(q.change, "", loc, { decimals: c.decimals, sign: true });
         return [label, v.replace(/\s/g, ""), this._trend(q)];
       });
     const dir = dayTrend === "down" ? "down" : "up";
@@ -377,7 +395,7 @@ export class StockCard extends HTMLElement {
     const night = stIsNight(this._hass, c) ? " night" : "";
     const strip = status === "up" ? "g-tickup" : status === "down" ? "g-tickdown" : "g-tick";
     return `
-      <div class="banner st-${status} st-dir-${dir}${night}">
+      <div class="banner st-${status} st-dir-${dir}${c.neutral ? " st-neutral" : ""}${night}">
         ${scene}
         <div class="st-ground ${strip}" aria-hidden="true"></div>
         <div class="htext">
@@ -409,11 +427,17 @@ export class StockCard extends HTMLElement {
   _change(q) {
     const loc = this._loc();
     const mode = ["both", "percent", "absolute"].includes(this._config.change_display) ? this._config.change_display : "both";
+    if (q.balance) return this._moved(q.change, q.unit);
     if (q.change === null && q.pct === null) return "—";
     const abs = fmtMoney(q.change, isIso(q.unit) ? q.unit : "", loc, { decimals: this._config.decimals, sign: true });
     const pct = fmtPct(q.pct, loc);
     const text = mode === "percent" || q.change === null ? pct : mode === "absolute" || q.pct === null ? abs : `${abs} (${pct})`;
     return q.periodic ? `${text} · ${this._t(`period_${periodOf(this._config)}`)}` : text;
+  }
+
+  // The change of a balance, or of their total: its amount and the period ("+€5.20 · 1 month"), nothing when it has not moved.
+  _moved(change, unit) {
+    return change ? `${fmtMoney(change, unit, this._loc(), { decimals: this._config.decimals, sign: true })} · ${this._day()}` : "";
   }
 
   _price(q) {
@@ -444,9 +468,10 @@ export class StockCard extends HTMLElement {
       .join("")}</div>`;
   }
 
-  // What the day's change is of: "24 h" (`change_period`), "today", or the date of the latest session ("Fri, Dec 18") when it is past.
+  // What the day's change is of: "24 h" (`change_period`), the period (balances), "today", or the date of the latest session ("Fri, Dec 18") when it is past.
   _day() {
     if (this._config.change_period) return this._t("period_1d");
+    if (isBalances(this._config)) return this._t(`period_${periodOf(this._config)}`);
     if (!this._session || this._session >= dayOf(this._hass)) return this._t("today");
     return new Intl.DateTimeFormat(this._loc(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${this._session}T00:00:00Z`));
   }
@@ -458,25 +483,39 @@ export class StockCard extends HTMLElement {
     return tots
       .map((tot) => {
         const parts = [];
-        if (tot.change !== null)
+        const moved = isBalances(this._config) ? esc(this._moved(tot.change, tot.unit)) : null;
+        if (moved) parts.push(`<span class="chg ${this._tone(tot.change)}">${moved}</span>`);
+        else if (moved === null && tot.change !== null)
           parts.push(
-            `<span class="chg ${trend(tot.change)}">${esc(fmtMoney(tot.change, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(fmtPct(tot.pct, loc))}) <span class="muted">${esc(
+            `<span class="chg ${this._tone(tot.change)}">${esc(fmtMoney(tot.change, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(fmtPct(tot.pct, loc))}) <span class="muted">${esc(
               this._day(),
             )}</span></span>`,
           );
         if (tot.gain !== null)
           parts.push(
-            `<span class="chg ${trend(tot.gain)}"><span class="muted">${esc(this._t("gain"))}</span> ${esc(fmtMoney(tot.gain, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(
+            `<span class="chg ${this._tone(tot.gain)}"><span class="muted">${esc(this._t("gain"))}</span> ${esc(fmtMoney(tot.gain, tot.unit, loc, { decimals: 0, sign: true }))} (${esc(
               fmtPct(tot.gainPct, loc),
             )})</span>`,
           );
         return `<div class="total${tot.noRate ? " norate" : ""}" data-key="total-${esc(tot.unit)}">
-          <div class="k">${svgIcon(ICONS.wallet)}${esc(this._t("portfolio"))}${this._rates(tot)}</div>
+          <div class="k">${svgIcon(ICONS.wallet)}${esc(this._totalName())}${this._rates(tot)}</div>
           <div class="v">${esc(fmtMoney(tot.value, tot.unit, loc, { decimals: d }))}</div>
           ${parts.length ? `<div class="d">${parts.join("")}</div>` : ""}
         </div>`;
       })
       .join("");
+  }
+
+  // What the total is of: the portfolio, or simply a total for balances.
+  _totalName() {
+    return this._t(isBalances(this._config) ? "total" : "portfolio");
+  }
+
+  // The title of the list: the name of the items ("Sites"), else "Quotes", or "Amount" for balances.
+  _listName() {
+    const own = this._config.items_name;
+    if (own) return own.charAt(0).toLocaleUpperCase(this._loc()) + own.slice(1);
+    return this._t(isBalances(this._config) ? "amount" : "quotes");
   }
 
   // After "Portfolio": the rates a converted total used ("1 USD = 0.9217 €", opening their sensor), or, for a
@@ -507,6 +546,8 @@ export class StockCard extends HTMLElement {
       tots[0].gain = tots[0].value - cost;
       tots[0].gainPct = (100 * tots[0].gain) / cost;
     }
+    // Cents added up, without the noise of floating point (a total that has not moved stays at 0).
+    if (isBalances(this._config)) for (const tot of tots) if (tot.change !== null) tot.change = Math.round(tot.change * 100) / 100 || 0;
     return tots;
   }
 
@@ -517,7 +558,7 @@ export class StockCard extends HTMLElement {
 
   // The colour of a quote's change: grey for the one of an earlier session.
   _trend(q) {
-    return q.stale ? "idle" : trend(q.change ?? q.pct);
+    return q.stale ? "idle" : this._tone(q.change ?? q.pct);
   }
 
   _row(q) {
@@ -531,17 +572,19 @@ export class StockCard extends HTMLElement {
     const sub = [];
     if (c.show_name !== false && label !== q.name) sub.push(q.name);
     const subHtml = sub.map(esc);
-    if (q.value !== null) subHtml.push(esc(fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })));
+    // A balance is its own value, already at the end of the row.
+    if (q.value !== null && !q.balance) subHtml.push(esc(fmtMoney(q.value, q.unit, this._loc(), { decimals: c.decimals })));
     // The gain of the position in percent, in the colour of its sign (its amount is in the total only).
-    if ((q.gainPct ?? null) !== null) subHtml.push(`<span class="gain ${trend(q.gain)}">${esc(fmtPct(q.gainPct, this._loc()))}</span>`);
+    if ((q.gainPct ?? null) !== null) subHtml.push(`<span class="gain ${this._tone(q.gain)}">${esc(fmtPct(q.gainPct, this._loc()))}</span>`);
     if (!q.available) subHtml.push(esc(this._t("unavailable")));
     const cls = this._trend(q);
+    const change = this._change(q);
     return `<div class="row clickable${q.available ? "" : " na"}${q.stale ? " stale" : ""}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(q.id)}" aria-label="${esc(
-      `${label} ${this._price(q)} ${this._change(q)}`,
+      `${label} ${this._price(q)} ${change}`.trim(),
     )}">
       <div class="who"><div class="sym">${esc(label)}</div>${subHtml.length ? `<div class="nm">${subHtml.join(" · ")}</div>` : ""}</div>
       ${showSpark ? this._spark(q) || `<span class="spark"></span>` : ""}
-      <div class="px"><div class="price${this._tick(q.id)}">${esc(this._price(q))}</div><div class="chg ${cls}">${esc(this._change(q))}</div></div>
+      <div class="px"><div class="price${this._tick(q.id)}">${esc(this._price(q))}</div>${change ? `<div class="chg ${cls}">${esc(change)}</div>` : ""}</div>
     </div>`;
   }
 
@@ -552,7 +595,7 @@ export class StockCard extends HTMLElement {
     const units = [...new Set(quotes.filter((q) => (q.gain ?? null) !== null).map((q) => q.unit))];
     const symbol = units.length === 1 ? fmtMoney(0, units[0], this._loc(), { decimals: 0 }).replace(/[\d\s]/g, "") : "";
     return `<select class="sort" data-ctl="sort" aria-label="${esc(this._t("sort_by"))}" title="${esc(this._t("sort_by"))}">${opts
-      .map((k) => `<option value="${k}"${k === by ? " selected" : ""}>${esc(sortLabel((key) => this._t(key), k, symbol))}</option>`)
+      .map((k) => `<option value="${k}"${k === by ? " selected" : ""}>${esc(sortLabel((key) => this._t(key === "sort_value" && isBalances(this._config) ? "amount" : key), k, symbol))}</option>`)
       .join("")}</select>`;
   }
 
@@ -567,7 +610,7 @@ export class StockCard extends HTMLElement {
           ${this._exchanges(quotes)}
           ${this._total(tots)}
           <div>
-            <div class="section-title">${esc(this._t("quotes"))}${quotes.length > 1 ? this._sortMenu(quotes) : ""}</div>
+            <div class="section-title">${esc(this._listName())}${quotes.length > 1 ? this._sortMenu(quotes) : ""}</div>
             <div class="list${this._config.show_history === false ? " nospark" : ""}">${quotes.map((q) => this._row(q)).join("")}</div>
           </div>
         </div>
@@ -688,10 +731,10 @@ export class StockMiniCard extends StockCard {
     if (q.missing) return `<div class="metric na" data-key="${esc(q.id)}"><span class="lbl">${esc(q.name)}</span><span class="price"></span><span class="chg">—</span></div>`;
     const label = this._label(q);
     const loc = this._loc();
-    const pct = q.pct !== null ? fmtPct(q.pct, loc) : q.change !== null ? fmtMoney(q.change, "", loc, { decimals: this._config.decimals, sign: true }) : "—";
+    const pct = q.balance ? (q.change ? fmtMoney(q.change, q.unit, loc, { decimals: this._config.decimals, sign: true }) : "") : q.pct !== null ? fmtPct(q.pct, loc) : q.change !== null ? fmtMoney(q.change, "", loc, { decimals: this._config.decimals, sign: true }) : "—";
     return `<div class="metric clickable ${this._trend(q)}${q.available ? "" : " na"}${q.stale ? " stale" : ""}" role="button" tabindex="0" data-key="${esc(q.id)}" data-entity="${esc(
       q.id,
-    )}" aria-label="${esc(`${label} ${this._price(q)} ${pct}`)}" title="${esc(q.name)}">
+    )}" aria-label="${esc(`${label} ${this._price(q)} ${pct}`.trim())}" title="${esc(q.name)}">
       ${this._config.show_history !== false ? this._spark(q) : ""}<span class="lbl">${esc(label)}</span>
       <span class="price${this._tick(q.id)}">${esc(this._price(q))}</span><span class="chg">${esc(pct)}</span>
     </div>`;
@@ -705,16 +748,17 @@ export class StockMiniCard extends StockCard {
     const max = Math.max(1, Number.isInteger(this._config.max_items) ? this._config.max_items : 5);
     const shown = quotes.slice(0, max);
     const loc = this._loc();
+    const moved = (tot) => (isBalances(this._config) ? this._moved(tot.change, tot.unit) : tot.pct !== null ? fmtPct(tot.pct, loc) : "");
     const total =
       this._config.show_total !== false
         ? tots
             .map(
               (tot) =>
-                `<div class="mtotal" data-key="total-${esc(tot.unit)}"><span class="muted lbl">${esc(this._t("portfolio"))}${
+                `<div class="mtotal" data-key="total-${esc(tot.unit)}"><span class="muted lbl">${esc(this._totalName())}${
                   tot.noRate ? ` · ${esc(this._t("no_rate", { to: targetCurrency(this._config) }))}` : ""
                 }</span><span><b>${esc(
                   fmtMoney(tot.value, tot.unit, loc, { decimals: this._config.decimals }),
-                )}</b>${tot.pct !== null ? ` <span class="chg ${trend(tot.pct)}">${esc(fmtPct(tot.pct, loc))}</span>` : ""}</span></div>`,
+                )}</b>${moved(tot) ? ` <span class="chg ${this._tone(tot.change)}">${esc(moved(tot))}</span>` : ""}</span></div>`,
             )
             .join("")
         : "";

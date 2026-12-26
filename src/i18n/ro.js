@@ -21,6 +21,8 @@ export default {
   sort_name: "Nume",
   sort_change: "Variație",
   sort_value: "Valoarea poziției",
+  total: "Total",
+  amount: "Sumă",
   period_1d: "24 h",
   period_5d: "5 zile",
   period_1m: "1 lună",

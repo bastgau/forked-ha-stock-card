@@ -111,11 +111,11 @@ export const BANNER_STYLE = `
   .st-tape { font: 6.4px monospace; fill: #e6e9ee; animation: st-tape var(--st-dur, 12s) linear infinite; }
   .st-tu { fill: #43c463; } .st-td { fill: #ff6b6b; } .st-tf { fill: #aab2bd; }
   .st-closed .st-tape, .st-closed .st-trend { animation: none; }
-  /* Closed: the whole picture in greys, the rising candles lighter than the falling ones. */
-  .st-closed line.st-cu { stroke: #a3acb8; } .st-closed rect.st-cu { fill: #a3acb8; }
-  .st-closed line.st-cd { stroke: #7c8694; } .st-closed rect.st-cd { fill: #7c8694; }
-  .st-closed .st-trend { stroke: #8a95a5; }
-  .st-closed :is(.st-tape, .st-tu, .st-td, .st-tf) { fill: #aab2bd; }
+  /* Closed, or neutral: the whole picture in greys, the rising candles lighter than the falling ones. */
+  :is(.st-closed, .st-neutral) line.st-cu { stroke: #a3acb8; } :is(.st-closed, .st-neutral) rect.st-cu { fill: #a3acb8; }
+  :is(.st-closed, .st-neutral) line.st-cd { stroke: #7c8694; } :is(.st-closed, .st-neutral) rect.st-cd { fill: #7c8694; }
+  :is(.st-closed, .st-neutral) .st-trend { stroke: #8a95a5; }
+  :is(.st-closed, .st-neutral) :is(.st-tape, .st-tu, .st-td, .st-tf) { fill: #aab2bd; }
   @keyframes st-tape { to { transform: translateX(var(--st-len, -240px)); } }
   @keyframes st-trend { from { stroke-dashoffset: var(--st-trend, 200); } to { stroke-dashoffset: 0; } }
   .htext { position: absolute; left: 12px; top: 6px; bottom: 16px; right: 126px; display: flex; align-items: center; gap: 10px; min-width: 0; }

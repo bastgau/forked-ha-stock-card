@@ -22,6 +22,8 @@ export default {
   sort_name: "Название",
   sort_change: "Изменение",
   sort_value: "Стоимость позиции",
+  total: "Итого",
+  amount: "Сумма",
   period_1d: "24 ч",
   period_5d: "5 дней",
   period_1m: "1 месяц",

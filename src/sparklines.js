@@ -33,7 +33,7 @@ export const downsample = (points, max = MAX_POINTS) => {
 // moves a few percent: from 0 it would look flat), on a real time axis: the line is broken where two points are
 // more than three periods apart (recorder stopped, market closed overnight on a 24 h window is kept joined by the
 // statistics). Coloured by its own trend: last point against the first.
-export function spark(points, end, window, step, cls = "spark") {
+export function spark(points, end, window, step, cls = "spark", tone = null) {
   if (!points || points.length < 2) return "";
   const vs = points.map((p) => p.v);
   const lo = Math.min(...vs);
@@ -48,7 +48,7 @@ export function spark(points, end, window, step, cls = "spark") {
   }
   const line = segs.map((g) => `M${g.map((p) => `${x(p.t)},${y(p.v)}`).join("L")}${g.length === 1 ? "h0.4" : ""}`).join("");
   const area = segs.map((g) => `M${x(g[0].t)},30L${g.map((p) => `${x(p.t)},${y(p.v)}`).join("L")}L${x(g.at(-1).t)},30Z`).join("");
-  return `<svg class="${cls} ${trend(vs.at(-1) - vs[0])}" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="spark-a" d="${area}"/><path class="spark-l" d="${line}"/></svg>`;
+  return `<svg class="${cls} ${tone ?? trend(vs.at(-1) - vs[0])}" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="spark-a" d="${area}"/><path class="spark-l" d="${line}"/></svg>`;
 }
 
 // ---------------------------------------------------------------------------

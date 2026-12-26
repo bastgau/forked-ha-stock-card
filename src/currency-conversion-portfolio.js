@@ -2,7 +2,7 @@
 // Currency conversion of the portfolio total
 // ---------------------------------------------------------------------------
 import { isIso, num } from "./core.js";
-import { yahooEntities } from "./quotes.js";
+import { isBalances, yahooEntities } from "./quotes.js";
 
 // Minor units some exchanges quote in (London in pence, Johannesburg in cents, Tel Aviv in agorot): [currency, factor].
 export const MINOR_UNITS = { GBp: ["GBP", 0.01], GBX: ["GBP", 0.01], ZAc: ["ZAR", 0.01], ZAC: ["ZAR", 0.01], ILA: ["ILS", 0.01] };
@@ -74,7 +74,7 @@ export const rateEntities = (hass, config) => {
 // `currency` set, one in that currency for every quote whose currency has a rate (converted at the current rate:
 // the move of the rate itself is not in the day change nor in the gain), and one per currency left without a rate
 // (`noRate`). Only quotes with a quantity count; the day change only adds the ones that know it,
-// and a quote of an earlier session (`stale`) counts for no move.
+// and a quote of an earlier session (`stale`) counts for no move. The change over the period counts for balances only.
 export const totals = (quotes, { hass, config } = {}) => {
   const to = targetCurrency(config);
   const by = new Map();
@@ -94,7 +94,7 @@ export const totals = (quotes, { hass, config } = {}) => {
     }
     const tot = by.get(unit) ?? { unit, value: 0, change: 0, hasChange: false, cost: 0, costValue: 0, hasCost: false, rates: new Map() };
     tot.value += f * q.value;
-    if (q.change !== null && !q.periodic) {
+    if (q.change !== null && (!q.periodic || isBalances(config))) {
       if (!q.stale) tot.change += f * q.qty * q.change;
       tot.hasChange = true;
     }
@@ -125,6 +125,7 @@ export const totals = (quotes, { hass, config } = {}) => {
 
 // Sorts: card order, name, change (% of the day, highest first), position value (highest first). Unavailable
 // quotes always go last.
+// `change` is by percent, by amount for balances.
 // `change`, `gain` (its amount) and `gain_pct`: highest first; their `_asc` twins: lowest first.
 export const SORTS = ["name", "gain", "gain_asc", "gain_pct", "gain_pct_asc", "change", "change_asc", "value"];
 // The label of a sort: "Gain +" (highest first), "Gain −" (lowest first)... `tr` translates a key.
@@ -140,7 +141,7 @@ export const sortQuotes = (quotes, by, locale = "en", label = (q) => q.symbol ||
   const list = [...quotes];
   const asc = /_asc$/.test(by);
   const key = {
-    change: (q) => (q.stale ? null : q.pct),
+    change: (q) => (q.stale ? null : q.balance ? q.change : q.pct),
     gain: (q) => q.gain,
     gain_pct: (q) => q.gainPct,
     value: (q) => q.value,

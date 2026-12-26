@@ -20,6 +20,8 @@ export default {
   sort_name: "Όνομα",
   sort_change: "Μεταβολή",
   sort_value: "Αξία θέσης",
+  total: "Σύνολο",
+  amount: "Ποσό",
   period_1d: "24 ώ",
   period_5d: "5 ημέρες",
   period_1m: "1 μήνας",

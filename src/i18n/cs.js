@@ -21,6 +21,8 @@ export default {
   sort_name: "Název",
   sort_change: "Změna",
   sort_value: "Hodnota pozice",
+  total: "Celkem",
+  amount: "Částka",
   period_1d: "24 h",
   period_5d: "5 dní",
   period_1m: "1 měsíc",

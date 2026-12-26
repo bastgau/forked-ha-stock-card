@@ -20,6 +20,8 @@ export default {
   sort_name: "Név",
   sort_change: "Változás",
   sort_value: "Pozíció értéke",
+  total: "Összesen",
+  amount: "Összeg",
   period_1d: "24 ó",
   period_5d: "5 nap",
   period_1m: "1 hónap",
